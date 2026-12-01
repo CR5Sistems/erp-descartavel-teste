@@ -1,0 +1,5 @@
+# Caminhos protegidos (D-4): só Gabriel aprova
+/ci/referencias/      @gabrielcremonezi
+/ci/verificacoes/     @gabrielcremonezi
+/.github/workflows/   @gabrielcremonezi
+/.github/CODEOWNERS   @gabrielcremonezi
