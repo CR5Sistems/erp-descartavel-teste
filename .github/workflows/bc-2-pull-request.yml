@@ -1,0 +1,37 @@
+# BC-2: CI informativo de PR (descartavel). Verde nao autoriza merge.
+name: BC-2 CI sem banco
+
+'on':
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    name: Tipos, lint e testes sem banco
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Preparar Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26.14.0'
+          package-manager-cache: false
+      - name: Registrar versoes efetivas do runtime
+        run: |
+          node --version
+          npm --version
+      - name: Instalar dependencias do lock
+        run: npm ci --ignore-scripts
+      - name: Checar tipos
+        run: ./node_modules/.bin/tsc --noEmit
+      - name: Rodar ESLint
+        run: ./node_modules/.bin/eslint .
+      - name: Rodar Vitest
+        run: ./node_modules/.bin/vitest run
