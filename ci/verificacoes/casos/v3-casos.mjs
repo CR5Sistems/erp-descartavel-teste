@@ -47,11 +47,48 @@ const casos = [
   caso("V3.1.b-POS pagina sem sobreposicao", "V3.1.b", "passa", APP, { rotas: {} }),
   caso("V3.1.b-NEG revalidacao na pagina", "V3.1.b", "falha", { ...APP, "app/painel/page.tsx": `export const revalidate = 60;\n${PAGINA}` }),
   caso("V3.1.b-NEG cache de fetch", "V3.1.b", "falha", { "src/dados.ts": 'export const f = () => fetch("/x", { cache: "force-cache" });\n' }),
-  caso("V3.1.b-POS revalidate zero com espaco na pagina e no fetch", "V3.1.b", "passa", {
+  caso("V3.1.b-POS revalidate zero com espaco na pagina", "V3.1.b", "passa", {
     ...APP,
     "app/painel/page.tsx": `export const revalidate = 0;\n${PAGINA}`,
-    "src/dados.ts": 'export const f = () => fetch("/x", { next: { revalidate: 0 } });\n',
+    "app/relatorio/page.tsx": `export const revalidate = 0\n${PAGINA}`,
   }, { rotas: {} }),
+  caso("V3.1.b-POS revalidate zero com espaco no fetch", "V3.1.b", "passa", {
+    ...APP,
+    "src/dados.ts": 'export const f = () => fetch("/x", { next: { revalidate: 0 } });\n',
+    "src/dados-fim.ts": 'export const f = () => fetch("/x", { next: { revalidate: 0\n} });\n',
+  }, { rotas: {} }),
+  caso("V3.1.b-POS zero com comentario na pagina", "V3.1.b", "passa", {
+    ...APP,
+    "app/painel/page.tsx": `export const revalidate = 0 // sem cache\n${PAGINA}`,
+    "app/relatorio/page.tsx": `export const revalidate =0 // sem cache\n${PAGINA}`,
+  }, { rotas: {} }),
+  caso("V3.1.b-POS zero com comentario no fetch", "V3.1.b", "passa", {
+    ...APP,
+    "src/dados.ts": [
+      'export const c1 = () => fetch("/x", { next: { revalidate:0/* sem cache */ } });',
+      'export const c2 = () => fetch("/x", { next: { revalidate:0 /* sem cache */ } });',
+      'export const c3 = () => fetch("/x", { next: { revalidate:0 // sem cache',
+      "} });",
+      'export const c4 = () => fetch("/x", { next: { revalidate: 0 /* sem cache */ } });',
+      'export const c5 = () => fetch("/x", { next: { revalidate: 0 // sem cache',
+      "} });",
+      'export const c7 = () => fetch("/x", { next: { revalidate:0, /* sem cache */ } });',
+      "",
+    ].join("\n"),
+  }, { rotas: {} }),
+  caso("V3.1.b-NEG valor continua na linha seguinte na pagina", "V3.1.b", "falha", {
+    ...APP,
+    "app/painel/page.tsx": `export const revalidate = 0\n  + 60;\n${PAGINA}`,
+  }),
+  caso("V3.1.b-NEG valor continua na linha seguinte no fetch", "V3.1.b", "falha", {
+    "src/dados.ts": 'export const f = () => fetch("/x", { next: { revalidate: 0\n  + 60 } });\n',
+  }),
+  caso("V3.1.b-NEG fetch com revalidate 0.5", "V3.1.b", "falha", {
+    "src/dados.ts": 'export const f = () => fetch("/x", { next: { revalidate: 0.5 } });\n',
+  }),
+  caso("V3.1.b-NEG fetch com revalidate 0 + 60", "V3.1.b", "falha", {
+    "src/dados.ts": 'export const f = () => fetch("/x", { next: { revalidate: 0 + 60 } });\n',
+  }),
   caso("V3.1.c-POS build sem rota estatica", "V3.1.c", "passa", APP, { rotas: { "/_not-found": {} } }),
   caso("V3.1.c-NEG rota estatica no build", "V3.1.c", "falha", APP, { rotas: { "/painel": {} } }),
   caso("V3.1.c-PEND sem saida de build", "V3.1.c", "pendente", APP),
