@@ -3,6 +3,7 @@
 import process from "node:process";
 import { aplicarCommit, conferir, criarRepo, descartar } from "./repo-sintetico.mjs";
 import { carregarReferencias, verificarV2 } from "../v2-segredos.mjs";
+import { casosCaminhosV2 } from "./v2-caminhos-casos.mjs";
 
 // Montados por partes para que este arquivo nao contenha leitura de ambiente nem marcador inteiro.
 const LEITURA = ["process", "env"].join(".") + ".";
@@ -51,6 +52,7 @@ const casos = [
     { ".env.example": "NOME_FICTICIO_I1=valor-sintetico\n" },
   ]),
   caso("IMPL-2 marcador ficticio de credencial", "falha", "", [{ "src/i2.ts": `export const i2 = "${MARCADOR}";\n` }]),
+  ...casosCaminhosV2(),
 ];
 
 process.exitCode = conferir(casos);
