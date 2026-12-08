@@ -17,12 +17,20 @@ const SO_SERVIDOR = /^\s*import\s+["']server-only["']/m;
 const IMPORTACAO = /(?:from\s+|import\s*\(?\s*|require\s*\(\s*)["']([^"']+)["']/g;
 const PACOTES_SQL = new Set(["pg", "pg-pool", "postgres", "@vercel/postgres"]);
 const PUBLICO = /\bNEXT_PUBLIC_([A-Za-z0-9_]+)/g;
+// Revalidacao com zero literal nao acusa quando o valor termina no zero: no sinal da regra (";" na
+// pagina; "," ou "}" no fetch), com comentario de bloco opcional antes, ou no fim da linha ou num
+// comentario de linha, desde que a proxima linha de codigo nao continue a expressao com operador.
+// As formas ATE_O_SINAL nao aceitam fim de linha nem comentario de linha; valem com CONTINUA.
+const SO_COMENTARIO = /^\s*(?:\/\*(?:[^*]|\*(?!\/))*\*\/\s*)*(?:\/\/.*)?\s*$/;
+const CONTINUA = /^\s*(?:\/\*(?:[^*]|\*(?!\/))*\*\/\s*)*(?:[-+*%&|^?.<>=([`]|!=|\/(?![/*])|(?:in|instanceof|as|satisfies)\b)/;
+const PAGINA_ATE_O_SINAL = /export\s+const\s+revalidate\s*=(?!\s*0\s*(?:\/\*(?:[^*]|\*(?!\/))*\*\/\s*)*;)/;
+const FETCH_ATE_O_SINAL = /next\s*:\s*\{[^}]*\brevalidate\s*:(?!\s*0\s*(?:\/\*(?:[^*]|\*(?!\/))*\*\/\s*)*[,}])/;
 const SOBREPOSICOES = [
-  ["revalidacao", /export\s+const\s+revalidate\s*=\s*(?!0\s*(?:;|$))/],
+  ["revalidacao", /export\s+const\s+revalidate\s*=(?!\s*0\s*(?:\/\*(?:[^*]|\*(?!\/))*\*\/\s*)*(?:;|\/\/|$))/, PAGINA_ATE_O_SINAL],
   ["revalidacao-sob-demanda", /\brevalidate(?:Path|Tag)\s*\(/],
   ["renderizacao-estatica", /export\s+const\s+dynamic\s*=\s*["'](?:force-static|auto|error)["']/],
   ["cache-de-dados", /\bunstable_cache\b|["']use cache(?::[^"']*)?["']|\bcache(?:Life|Tag)\s*\(/],
-  ["cache-de-fetch", /cache\s*:\s*["'](?:force-cache|default)["']|next\s*:\s*\{[^}]*\brevalidate\s*:\s*(?!0\b)/],
+  ["cache-de-fetch", /cache\s*:\s*["'](?:force-cache|default)["']|next\s*:\s*\{[^}]*\brevalidate\s*:(?!\s*0\s*(?:\/\*(?:[^*]|\*(?!\/))*\*\/\s*)*(?:[,}]|\/\/|$))/, FETCH_ATE_O_SINAL],
   ["cache-de-fetch-global", /export\s+const\s+fetchCache\s*=\s*["'](?!force-no-store)/],
   ["geracao-estatica", /\b(?:generateStaticParams|getStaticProps|getStaticPaths)\b/],
   ["cabecalho-de-cache", /cache-control[^\n]*(?:\bpublic\b|s-maxage|stale-while-revalidate|max-age=(?!0\b))/i],
@@ -58,6 +66,12 @@ function eModuloDeServidor(especificador, origem, codigo) {
   return alvo !== null && (/(^|\/)server\/|\.server\./.test(alvo) || SO_SERVIDOR.test(codigo.get(alvo)));
 }
 
+// A proxima linha de codigo depois de i, sem linhas em branco ou so de comentario, comeca por operador.
+function continuaNaSeguinte(linhas, i) {
+  const proxima = linhas.slice(i + 1).find((l) => !SO_COMENTARIO.test(l));
+  return proxima !== undefined && CONTINUA.test(proxima);
+}
+
 function porLinha(texto, re, aoAchar) {
   texto.split("\n").forEach((linha, i) => {
     for (const m of linha.matchAll(re)) aoAchar(m, i + 1);
@@ -76,8 +90,11 @@ export function verificarV3(repo, head, ref, build) {
   // V3.1 metodo 1: inventario estatico e busca de sobreposicoes em todo o codigo.
   const entradas = lidos.filter((c) => ENTRADA.test(c) || ACAO_DE_SERVIDOR.test(codigo.get(c)));
   for (const [caminho, texto] of codigo) {
-    texto.split("\n").forEach((linha, i) => {
-      for (const [tipo, re] of SOBREPOSICOES) if (re.test(linha)) marcar("V3.1.b", tipo, caminho, i + 1);
+    const linhas = texto.split("\n");
+    linhas.forEach((linha, i) => {
+      for (const [tipo, re, ateOSinal] of SOBREPOSICOES) {
+        if (re.test(linha) || (ateOSinal?.test(linha) && continuaNaSeguinte(linhas, i))) marcar("V3.1.b", tipo, caminho, i + 1);
+      }
     });
   }
   if (entradas.length === 0) {
