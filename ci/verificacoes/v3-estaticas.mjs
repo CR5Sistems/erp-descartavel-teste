@@ -18,11 +18,11 @@ const IMPORTACAO = /(?:from\s+|import\s*\(?\s*|require\s*\(\s*)["']([^"']+)["']/
 const PACOTES_SQL = new Set(["pg", "pg-pool", "postgres", "@vercel/postgres"]);
 const PUBLICO = /\bNEXT_PUBLIC_([A-Za-z0-9_]+)/g;
 const SOBREPOSICOES = [
-  ["revalidacao", /export\s+const\s+revalidate\s*=\s*(?!0\s*(?:;|$))/],
+  ["revalidacao", /export\s+const\s+revalidate\s*=(?!\s*0\s*(?:;|$))/],
   ["revalidacao-sob-demanda", /\brevalidate(?:Path|Tag)\s*\(/],
   ["renderizacao-estatica", /export\s+const\s+dynamic\s*=\s*["'](?:force-static|auto|error)["']/],
   ["cache-de-dados", /\bunstable_cache\b|["']use cache(?::[^"']*)?["']|\bcache(?:Life|Tag)\s*\(/],
-  ["cache-de-fetch", /cache\s*:\s*["'](?:force-cache|default)["']|next\s*:\s*\{[^}]*\brevalidate\s*:\s*(?!0\b)/],
+  ["cache-de-fetch", /cache\s*:\s*["'](?:force-cache|default)["']|next\s*:\s*\{[^}]*\brevalidate\s*:(?!\s*0\s*(?:[,}]|$))/],
   ["cache-de-fetch-global", /export\s+const\s+fetchCache\s*=\s*["'](?!force-no-store)/],
   ["geracao-estatica", /\b(?:generateStaticParams|getStaticProps|getStaticPaths)\b/],
   ["cabecalho-de-cache", /cache-control[^\n]*(?:\bpublic\b|s-maxage|stale-while-revalidate|max-age=(?!0\b))/i],

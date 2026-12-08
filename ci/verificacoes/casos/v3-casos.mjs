@@ -47,6 +47,11 @@ const casos = [
   caso("V3.1.b-POS pagina sem sobreposicao", "V3.1.b", "passa", APP, { rotas: {} }),
   caso("V3.1.b-NEG revalidacao na pagina", "V3.1.b", "falha", { ...APP, "app/painel/page.tsx": `export const revalidate = 60;\n${PAGINA}` }),
   caso("V3.1.b-NEG cache de fetch", "V3.1.b", "falha", { "src/dados.ts": 'export const f = () => fetch("/x", { cache: "force-cache" });\n' }),
+  caso("V3.1.b-POS revalidate zero com espaco na pagina e no fetch", "V3.1.b", "passa", {
+    ...APP,
+    "app/painel/page.tsx": `export const revalidate = 0;\n${PAGINA}`,
+    "src/dados.ts": 'export const f = () => fetch("/x", { next: { revalidate: 0 } });\n',
+  }, { rotas: {} }),
   caso("V3.1.c-POS build sem rota estatica", "V3.1.c", "passa", APP, { rotas: { "/_not-found": {} } }),
   caso("V3.1.c-NEG rota estatica no build", "V3.1.c", "falha", APP, { rotas: { "/painel": {} } }),
   caso("V3.1.c-PEND sem saida de build", "V3.1.c", "pendente", APP),
