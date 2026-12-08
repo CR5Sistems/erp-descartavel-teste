@@ -1,4 +1,5 @@
 // Casos sinteticos de implementacao do V2; nao sao casos de aceite.
+import { Buffer } from "node:buffer";
 import { aplicarCommit, criarRepo, descartar } from "./repo-sintetico.mjs";
 import { carregarReferencias, verificarV2 } from "../v2-segredos.mjs";
 

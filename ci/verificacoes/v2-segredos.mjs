@@ -1,5 +1,6 @@
 // BC-3a (1c-1): V2.a e V2.b (Opcao C) em todos os commits entre a base e o PR.
 // Relata arquivo, linha, commit e tipo; nunca valor nem nome nao classificado.
+import { Buffer } from "node:buffer";
 import process from "node:process";
 import { git, lerArgs, lerListaGit, relatar } from "./comum.mjs";
 
