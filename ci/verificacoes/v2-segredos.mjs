@@ -1,5 +1,6 @@
 // BC-3a (1c-1): V2.a e V2.b (Opcao C) em todos os commits entre a base e o PR.
 // Relata arquivo, linha, commit e tipo; nunca valor nem nome nao classificado.
+import { Buffer } from "node:buffer";
 import process from "node:process";
 import { git, lerArgs, lerListaGit, relatar } from "./comum.mjs";
 
@@ -28,33 +29,54 @@ export function commitsDoPr(repo, base, head) {
   return git(repo, ["rev-list", "--reverse", `${inicio}..${head}`]).split("\n").filter(Boolean);
 }
 
-const MOSTRAR = ["show", "--format=", "--no-color", "--no-renames", "--no-ext-diff", "--diff-merges=first-parent"];
+const MOSTRAR = ["-c", "core.quotePath=false", "show", "--format=", "--no-color", "--no-renames", "--no-ext-diff", "--diff-merges=first-parent"];
 
 function arquivosTocados(repo, commit) {
-  return git(repo, [...MOSTRAR, "--name-status", commit])
-    .split("\n")
-    .filter(Boolean)
-    .map((l) => {
-      const [status, caminho] = l.split("\t");
-      return { status, caminho };
-    });
+  const campos = git(repo, [...MOSTRAR, "--name-status", "-z", commit]).split("\0");
+  const arquivos = [];
+  for (let i = 0; i + 1 < campos.length; i += 2) arquivos.push({ status: campos[i], caminho: campos[i + 1] });
+  return arquivos;
+}
+
+const ESCAPES_GIT = { a: "\x07", b: "\b", t: "\t", n: "\n", v: "\v", f: "\f", r: "\r", '"': '"', "\\": "\\" };
+function caminhoDeCabecalho(campo) {
+  if (!campo.startsWith('"')) return campo;
+  const corpo = campo.slice(1, -1);
+  const partes = [];
+  let inicio = 0;
+  for (const m of corpo.matchAll(/\\([0-7]{3}|.)/g)) {
+    partes.push(Buffer.from(corpo.slice(inicio, m.index)));
+    const escape = m[1];
+    partes.push(escape.length === 3 ? Buffer.from([Number.parseInt(escape, 8)]) : Buffer.from(ESCAPES_GIT[escape]));
+    inicio = m.index + m[0].length;
+  }
+  partes.push(Buffer.from(corpo.slice(inicio)));
+  return Buffer.concat(partes).toString("utf8");
 }
 
 function linhasAdicionadas(repo, commit) {
   const itens = [];
   let arquivo = null;
   let linha = 0;
-  let anterior = "";
-  for (const bruta of git(repo, [...MOSTRAR, "--unified=0", commit]).split("\n")) {
-    if (bruta.startsWith("+++ ") && anterior.startsWith("--- ")) {
-      arquivo = bruta.startsWith("+++ b/") ? bruta.slice(6) : null;
+  let emTrecho = false;
+  const diff = git(repo, [
+    ...MOSTRAR, "--src-prefix=a/", "--dst-prefix=b/", "--no-textconv",
+    "--unified=0", "--inter-hunk-context=0", commit,
+  ]);
+  for (const bruta of diff.split("\n")) {
+    if (bruta.startsWith("diff --git ")) {
+      arquivo = null;
+      emTrecho = false;
+    } else if (!emTrecho && bruta.startsWith("+++ ")) {
+      const destino = caminhoDeCabecalho(bruta.slice(4).replace(/\t$/, ""));
+      arquivo = destino.startsWith("b/") ? destino.slice(2) : null;
     } else if (bruta.startsWith("@@ ")) {
       linha = Number(/\+(\d+)/.exec(bruta)[1]);
-    } else if (arquivo !== null && bruta.startsWith("+")) {
+      emTrecho = true;
+    } else if (emTrecho && arquivo !== null && bruta.startsWith("+")) {
       itens.push({ arquivo, linha, texto: bruta.slice(1) });
       linha += 1;
     }
-    anterior = bruta;
   }
   return itens;
 }
