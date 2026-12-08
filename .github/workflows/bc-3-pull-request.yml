@@ -1,0 +1,62 @@
+# BC-3 (1c): V2 e verificacoes estaticas no PR (descartavel). Verde nao autoriza merge.
+# Verificador e referencias vem do commit base da main, nunca da versao do PR.
+# Entrada inicial: sem verificador na main, a situacao e pendente; o candidato nao se avalia.
+name: BC-3 V2 e verificacoes estaticas
+
+'on':
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  v2:
+    name: V2 em todos os commits do PR
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout do PR com historico completo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+          path: pr
+      - name: Preparar Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26.14.0'
+          package-manager-cache: false
+      - name: Extrair verificador confiavel da main
+        id: confiavel
+        shell: bash
+        run: |
+          base='${{ github.event.pull_request.base.sha }}'
+          if ! git -C pr cat-file -e "$base:ci/verificacoes/v2-segredos.mjs" 2>/dev/null; then
+            echo "ENTRADA INICIAL: verificador V2 ausente na main em $base."
+            echo "Situacao: pendente, nao executado para fins de aceite."
+            exit 1
+          fi
+          mkdir confiavel
+          git -C pr archive "$base" ci/verificacoes | tar -x -C confiavel
+      - name: V2 com verificador e referencias da main
+        shell: bash
+        run: >-
+          node confiavel/ci/verificacoes/v2-segredos.mjs --repo pr
+          --base '${{ github.event.pull_request.base.sha }}'
+          --head '${{ github.event.pull_request.head.sha }}'
+          --referencias-sha '${{ github.event.pull_request.base.sha }}'
+      - name: Casos sinteticos com o verificador da main
+        if: ${{ !cancelled() && steps.confiavel.outcome == 'success' }}
+        shell: bash
+        run: node confiavel/ci/verificacoes/casos/v2-casos.mjs
+      - name: Ensaio do candidato (informativo, nao conta como aceite)
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        shell: bash
+        run: |
+          if [ -f pr/ci/verificacoes/casos/v2-casos.mjs ]; then
+            echo "ENSAIO DO CANDIDATO: codigo do proprio PR; nao conta como aceite."
+            node pr/ci/verificacoes/casos/v2-casos.mjs
+          fi
