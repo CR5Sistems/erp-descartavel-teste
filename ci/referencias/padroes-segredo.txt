@@ -1,0 +1,12 @@
+# padroes-segredo.txt (referência do V2.a, lida só da main)
+# Uma expressão regular JavaScript por linha, sem flags. Linhas com # no início são comentário.
+# Só padrões de formato. Nunca colar aqui valor real de chave, token ou senha.
+# Mudança neste arquivo só em PR protegido próprio, aprovado por Gabriel.
+-----BEGIN[ A-Z]*PRIVATE KEY-----
+\bgh[pousr]_[A-Za-z0-9]{36,}
+\bgithub_pat_[A-Za-z0-9_]{22,}
+\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}
+\bsb_(?:secret|publishable)_[A-Za-z0-9_-]{20,}
+\bAKIA[0-9A-Z]{16}\b
+\bAIza[0-9A-Za-z_-]{35}
+postgres(?:ql)?://[^\s:/@]+:[^\s@]+@(?!(?:127\.0\.0\.1|localhost)\b)

@@ -1,0 +1,5 @@
+# envoltorio-transacao.txt (referência do V3.3, lida só da main)
+# Uma única linha útil: caminho, relativo à raiz, do único arquivo autorizado a importar
+# o cliente SQL e a usar a credencial de consulta. Só a primeira linha útil vale.
+# Mudança neste arquivo só em PR protegido próprio, aprovado por Gabriel.
+src/server/db/envoltorio-transacao.ts
