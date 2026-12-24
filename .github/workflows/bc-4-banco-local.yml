@@ -1,0 +1,271 @@
+# BC-4 (PR 3): portao do banco local descartavel. Verde nao autoriza merge.
+# Dois jobs. "banco": CLI 3.5.0 com soma conferida, configuracao E2 (schemas ["erp"] e
+# auto_expose_new_tables false) antes de subir, so o banco local, retrato antes e depois
+# das migracoes do PR, enviado como artefato de texto. As migracoes do PR so entram na pasta
+# depois do retrato "antes": o db start aplica as que encontra num banco novo. O retrato le o
+# catalogo com search_path=pg_catalog na sessao (PGOPTIONS), e a linha membro| traz o concedente.
+# "portao": sem CLI, sem banco e sem nada do PR executado; valida o artefato como entrada
+# nao confiavel e compara com o verificador, os casos, o calendario e o retrato de
+# referencia do commit base da main.
+# Entrada inicial: sem verificador do portao na main, o job do portao para vermelho por desenho.
+name: BC-4 portao do banco local
+
+'on':
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  banco:
+    name: Banco local e retrato
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      CLI_VERSAO: '3.5.0'
+      CLI_SHA256: 'bde26c74b368a8f564e931fd2094c1549405ed62e047e42238eb8e38a9fa869c'
+      SUPABASE_TELEMETRY_DISABLED: '1'
+      DO_NOT_TRACK: '1'
+    steps:
+      - name: Checkout do PR
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+          path: pr
+      - name: Baixar a CLI e conferir a soma
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/cli"
+          url="https://github.com/supabase/cli/releases/download/v${CLI_VERSAO}/supabase_${CLI_VERSAO}_linux_amd64.tar.gz"
+          curl -fsSL --proto '=https' --tlsv1.2 -o "$RUNNER_TEMP/cli/cli.tar.gz" "$url"
+          echo "${CLI_SHA256}  $RUNNER_TEMP/cli/cli.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/cli/cli.tar.gz" -C "$RUNNER_TEMP/cli" supabase
+          v="$("$RUNNER_TEMP/cli/supabase" --version)"
+          if [ "$v" != "$CLI_VERSAO" ]; then echo "Versao da CLI $v difere de $CLI_VERSAO."; exit 1; fi
+          echo "CLI $v, SHA-256 do pacote conferido."
+      - name: Projeto temporario com a configuracao E2, sem migracao
+        shell: bash
+        run: |
+          set -euo pipefail
+          proj="$RUNNER_TEMP/projeto"
+          mkdir -p "$proj"
+          cd "$proj"
+          "$RUNNER_TEMP/cli/supabase" init --yes > /dev/null
+          mkdir -p supabase/migrations
+          cfg=supabase/config.jsonc
+          n_esq="$(grep -c -E '^[[:space:]]*"schemas": \["public", "graphql_public"\],$' "$cfg" || true)"
+          n_exp="$(grep -c -E '^[[:space:]]*// "auto_expose_new_tables": true,$' "$cfg" || true)"
+          if [ "$n_esq" != 1 ] || [ "$n_exp" != 1 ]; then
+            echo 'config.jsonc da CLI fora do formato esperado para a E2.'; exit 1
+          fi
+          sed -i -E \
+            -e 's|^([[:space:]]*)"schemas": \["public", "graphql_public"\],$|\1"schemas": ["erp"],|' \
+            -e 's|^([[:space:]]*)// "auto_expose_new_tables": true,$|\1"auto_expose_new_tables": false,|' "$cfg"
+          grep -E '"schemas"|auto_expose_new_tables|"major_version"' "$cfg" \
+            | sed -E 's/^[[:space:]]+//' | LC_ALL=C sort | sed 's/^/config|/' > "$RUNNER_TEMP/config-cli.txt"
+          esperado=$'config|"auto_expose_new_tables": false,\nconfig|"major_version": 17,\nconfig|"schemas": ["erp"],'
+          if [ "$(cat "$RUNNER_TEMP/config-cli.txt")" != "$esperado" ]; then
+            echo 'Configuracao E2 nao aplicada como esperado.'; exit 1
+          fi
+          if LC_ALL=C grep -q -v -E '^config\|[ -~]*$' "$RUNNER_TEMP/config-cli.txt"; then
+            echo 'config-cli.txt com caractere fora do ASCII imprimivel.'; exit 1
+          fi
+          echo 'Configuracao E2 aplicada: schemas ["erp"], auto_expose_new_tables false.'
+      - name: Subir so o banco, sem migracao do PR na pasta
+        shell: bash
+        working-directory: ${{ runner.temp }}/projeto
+        run: |
+          set -euo pipefail
+          if [ -n "$(find supabase/migrations -mindepth 1 -print -quit)" ]; then
+            echo 'Pasta de migracoes nao esta vazia antes do db start.'; exit 1
+          fi
+          "$RUNNER_TEMP/cli/supabase" db start
+          "$RUNNER_TEMP/cli/supabase" status -o env > "$RUNNER_TEMP/status.env"
+          url="$(grep -E '^DB_URL=' "$RUNNER_TEMP/status.env" | head -n 1 | cut -d= -f2- | tr -d '"')"
+          rm -f "$RUNNER_TEMP/status.env"
+          resto="${url#*//}"; ident="${resto%%@*}"; destino="${resto#*@}"
+          usuario="${ident%%:*}"; senha="${ident#*:}"
+          hostporta="${destino%%/*}"; banco="${destino#*/}"; banco="${banco%%\?*}"
+          host="${hostporta%%:*}"; porta="${hostporta##*:}"
+          if [ -z "$usuario" ] || [ -z "$senha" ] || [ -z "$host" ] || [ -z "$banco" ] || [[ ! "$porta" =~ ^[0-9]+$ ]]; then
+            echo 'Endereco local do banco fora do formato esperado.'; exit 1
+          fi
+          echo "::add-mask::$senha"
+          umask 077
+          printf '%s:%s:%s:%s:%s\n' "$host" "$porta" "$banco" "$usuario" "$senha" > "$RUNNER_TEMP/pgpass"
+          {
+            echo "PGPASSFILE=$RUNNER_TEMP/pgpass"
+            echo "PGHOST=$host"
+            echo "PGPORT=$porta"
+            echo "PGDATABASE=$banco"
+            echo "PGUSER=$usuario"
+          } >> "$GITHUB_ENV"
+      - name: Retrato antes das migracoes
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/artefato"
+          cat > "$RUNNER_TEMP/retrato.sql" <<'SQL'
+          select linha from (
+            select 'versao|major=' || current_setting('server_version_num')::int / 10000 as linha
+            union all
+            select 'papel|' || rolname || '|login=' || rolcanlogin || '|super=' || rolsuper
+              || '|bypass=' || rolbypassrls || '|herda=' || rolinherit || '|criadb=' || rolcreatedb
+              || '|criapapel=' || rolcreaterole || '|replica=' || rolreplication || '|limite=' || rolconnlimit
+              from pg_roles where rolname !~ '^pg_'
+            union all
+            select 'membro|' || g.rolname || '|' || m.rolname || '|concedente=' || pg_get_userbyid(a.grantor)
+              || '|admin=' || a.admin_option
+              || '|herda=' || a.inherit_option || '|set=' || a.set_option
+              from pg_auth_members a join pg_roles g on g.oid = a.roleid join pg_roles m on m.oid = a.member
+              where m.rolname !~ '^pg_'
+            union all
+            select 'esquema|' || n.nspname || '|dono=' || pg_get_userbyid(n.nspowner) || '|acl=' || coalesce(n.nspacl::text, '')
+              from pg_namespace n where n.nspname !~ '^pg_' and n.nspname <> 'information_schema'
+            union all
+            select 'padrao|' || pg_get_userbyid(d.defaclrole) || '|' || coalesce(n.nspname, '*') || '|' || d.defaclobjtype::text
+              || '|' || d.defaclacl::text
+              from pg_default_acl d left join pg_namespace n on n.oid = d.defaclnamespace
+            union all
+            select 'objeto|' || n.nspname || '|' || c.relname || '|tipo=' || c.relkind::text || '|dono=' || pg_get_userbyid(c.relowner)
+              || '|rls=' || c.relrowsecurity || '|forcado=' || c.relforcerowsecurity || '|acl=' || coalesce(c.relacl::text, '')
+              from pg_class c join pg_namespace n on n.oid = c.relnamespace
+              where c.relkind in ('r', 'p', 'v', 'm', 'S', 'f') and n.nspname !~ '^pg_' and n.nspname <> 'information_schema'
+            union all
+            select 'politica|' || schemaname || '|' || tablename || '|' || policyname || '|' || permissive || '|' || cmd
+              || '|' || array_to_string(roles, ',')
+              from pg_policies
+            union all
+            select 'funcao|' || n.nspname || '|' || p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ')'
+              || '|dono=' || pg_get_userbyid(p.proowner) || '|definidor=' || p.prosecdef
+              || '|config=' || coalesce(array_to_string(p.proconfig, ','), '') || '|acl=' || coalesce(p.proacl::text, '')
+              from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+              where n.nspname !~ '^pg_' and n.nspname <> 'information_schema'
+            union all
+            select 'extensao|' || e.extname || '|' || e.extversion || '|' || n.nspname
+              from pg_extension e join pg_namespace n on n.oid = e.extnamespace
+            union all
+            select 'banco|' || datname || '|dono=' || pg_get_userbyid(datdba) || '|acl=' || coalesce(datacl::text, '')
+              from pg_database where datname = current_database()
+          ) t order by linha collate "C";
+          SQL
+          PGOPTIONS='-c search_path=pg_catalog' psql -X -A -t -q -v ON_ERROR_STOP=1 -f "$RUNNER_TEMP/retrato.sql" > "$RUNNER_TEMP/artefato/retrato-antes.txt"
+      - name: Copiar e aplicar as migracoes do PR
+        shell: bash
+        working-directory: ${{ runner.temp }}/projeto
+        run: |
+          set -euo pipefail
+          origem="$GITHUB_WORKSPACE/pr/supabase/migrations"
+          if [ -d "$origem" ] && [ ! -L "$origem" ]; then
+            find "$origem" -maxdepth 1 -type f -name '*.sql' -exec cp -- {} supabase/migrations/ \;
+          fi
+          echo "Migracoes do PR: $(find supabase/migrations -type f -name '*.sql' | wc -l)."
+          "$RUNNER_TEMP/cli/supabase" migration up --local
+      - name: Retrato depois das migracoes e somas no log
+        shell: bash
+        run: |
+          set -euo pipefail
+          PGOPTIONS='-c search_path=pg_catalog' psql -X -A -t -q -v ON_ERROR_STOP=1 -f "$RUNNER_TEMP/retrato.sql" > "$RUNNER_TEMP/artefato/retrato-depois.txt"
+          mv "$RUNNER_TEMP/config-cli.txt" "$RUNNER_TEMP/artefato/config-cli.txt"
+          cd "$RUNNER_TEMP/artefato"
+          wc -c config-cli.txt retrato-antes.txt retrato-depois.txt
+          sha256sum config-cli.txt retrato-antes.txt retrato-depois.txt
+      - name: Enviar o retrato como artefato
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: retrato-banco
+          path: ${{ runner.temp }}/artefato/
+          if-no-files-found: error
+          retention-days: 1
+      - name: Derrubar o banco
+        if: ${{ always() }}
+        shell: bash
+        working-directory: ${{ runner.temp }}/projeto
+        run: |
+          rm -f "$RUNNER_TEMP/pgpass"
+          if [ -x "$RUNNER_TEMP/cli/supabase" ]; then "$RUNNER_TEMP/cli/supabase" db stop --no-backup || true; fi
+
+  portao:
+    name: Portao com verificador e referencias da main
+    needs: banco
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout so do commit base da main (nada do PR)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+          path: base
+      - name: Preparar Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26.14.0'
+          package-manager-cache: false
+      - name: Baixar o artefato do job do banco
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: retrato-banco
+          path: ${{ runner.temp }}/artefato
+      - name: Validar o artefato como entrada nao confiavel
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/artefato"
+          esperado=$'config-cli.txt\nretrato-antes.txt\nretrato-depois.txt'
+          achado="$(find . -mindepth 1 -printf '%P\n' | LC_ALL=C sort)"
+          if [ "$achado" != "$esperado" ]; then echo 'Artefato com nomes diferentes dos esperados.'; exit 1; fi
+          for f in config-cli.txt retrato-antes.txt retrato-depois.txt; do
+            if [ -L "$f" ] || [ ! -f "$f" ]; then echo "Artefato $f nao e arquivo comum."; exit 1; fi
+            t="$(stat -c %s "$f")"
+            if [ "$t" -gt 262144 ]; then echo "Artefato $f com $t bytes, acima de 256 KiB."; exit 1; fi
+            if LC_ALL=C grep -q -v -E '^(config|versao|papel|membro|esquema|padrao|objeto|politica|funcao|extensao|banco)\|[ -~]*$' "$f"; then
+              echo "Artefato $f com linha fora do formato do retrato."; exit 1
+            fi
+            if grep -q -E 'eyJ[A-Za-z0-9_-]{10,}|sb_(secret|publishable)_|-----BEGIN' "$f"; then
+              echo "Artefato $f com valor com cara de chave."; exit 1
+            fi
+          done
+          sha256sum config-cli.txt retrato-antes.txt retrato-depois.txt
+          echo 'Artefato validado.'
+      - name: Extrair verificador, casos, calendario e retrato de referencia da main
+        id: confiavel
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          base="$BASE_SHA"
+          if [[ ! "$base" =~ ^[0-9a-f]{40}$ ]]; then echo 'FALHA: SHA do commit base fora do formato.'; exit 1; fi
+          if ! git -C base cat-file -e "$base:ci/verificacoes/portao-retrato.mjs" 2>/dev/null; then
+            echo 'ENTRADA INICIAL: verificador do portao ausente na main'
+            echo "Base: $base. Situacao: pendente, nao executado para fins de aceite."
+            exit 1
+          fi
+          if ! git -C base cat-file -e "$base:ci/referencias/retrato-cli-3.5.0.txt" 2>/dev/null; then
+            echo "FALHA: verificador do portao na main sem o retrato de referencia em $base."
+            exit 1
+          fi
+          mkdir confiavel
+          git -C base archive "$base" ci/verificacoes ci/referencias | tar -x -C confiavel
+      - name: Portao com verificador e referencias da main
+        shell: bash
+        env:
+          TITULO_PR: ${{ github.event.pull_request.title }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$TITULO_PR" > "$RUNNER_TEMP/titulo.txt"
+          node confiavel/ci/verificacoes/portao-retrato.mjs \
+            --artefato "$RUNNER_TEMP/artefato" \
+            --titulo-arquivo "$RUNNER_TEMP/titulo.txt" \
+            --calendario confiavel/ci/referencias/calendario-vigencia.txt \
+            --referencia confiavel/ci/referencias/retrato-cli-3.5.0.txt
+      - name: Casos sinteticos com o verificador da main
+        if: ${{ !cancelled() && steps.confiavel.outcome == 'success' }}
+        shell: bash
+        run: node confiavel/ci/verificacoes/casos/portao-retrato-casos.mjs
