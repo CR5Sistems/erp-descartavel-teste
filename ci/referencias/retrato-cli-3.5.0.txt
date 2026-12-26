@@ -1,0 +1,252 @@
+banco|postgres|dono=postgres|acl={=Tc/postgres,postgres=CTc/postgres,supabase_etl_admin=C/postgres,supabase_storage_admin=C/postgres,dashboard_user=CTc/postgres}
+config|"auto_expose_new_tables": false,
+config|"major_version": 17,
+config|"schemas": ["erp"],
+esquema|_realtime|dono=postgres|acl=
+esquema|auth|dono=supabase_admin|acl={supabase_admin=UC/supabase_admin,anon=U/supabase_admin,authenticated=U/supabase_admin,service_role=U/supabase_admin,supabase_auth_admin=UC/supabase_admin,dashboard_user=UC/supabase_admin,postgres=U/supabase_admin}
+esquema|extensions|dono=postgres|acl={postgres=UC/postgres,anon=U/postgres,authenticated=U/postgres,service_role=U/postgres,dashboard_user=UC/postgres}
+esquema|graphql_public|dono=supabase_admin|acl={supabase_admin=UC/supabase_admin,postgres=U*/supabase_admin,anon=U/supabase_admin,authenticated=U/supabase_admin,service_role=U/supabase_admin}
+esquema|graphql|dono=supabase_admin|acl={supabase_admin=UC/supabase_admin,postgres=U*/supabase_admin,anon=U/supabase_admin,authenticated=U/supabase_admin,service_role=U/supabase_admin}
+esquema|pgbouncer|dono=pgbouncer|acl=
+esquema|public|dono=pg_database_owner|acl={pg_database_owner=UC/pg_database_owner,=U/pg_database_owner,postgres=U/pg_database_owner,anon=U/pg_database_owner,authenticated=U/pg_database_owner,service_role=U/pg_database_owner}
+esquema|realtime|dono=supabase_admin|acl={supabase_admin=UC/supabase_admin,postgres=U*/supabase_admin,anon=U/supabase_admin,service_role=U/supabase_admin,supabase_realtime_admin=UC/supabase_admin,authenticated=U/supabase_admin}
+esquema|storage|dono=supabase_admin|acl={supabase_admin=UC/supabase_admin,postgres=U*/supabase_admin,anon=U/supabase_admin,authenticated=U/supabase_admin,service_role=U/supabase_admin,supabase_storage_admin=U*C*/supabase_admin,dashboard_user=UC/supabase_admin}
+esquema|supabase_functions|dono=supabase_admin|acl={supabase_admin=UC/supabase_admin,postgres=U/supabase_admin,anon=U/supabase_admin,authenticated=U/supabase_admin,service_role=U/supabase_admin,supabase_functions_admin=UC/supabase_admin}
+esquema|vault|dono=supabase_admin|acl={supabase_admin=UC/supabase_admin,postgres=U*/supabase_admin,service_role=U/supabase_admin}
+extensao|pg_stat_statements|1.11|extensions
+extensao|pgcrypto|1.3|extensions
+extensao|plpgsql|1.0|pg_catalog
+extensao|supabase_vault|0.3.2|vault
+extensao|uuid-ossp|1.1|extensions
+funcao|auth|email()|dono=supabase_auth_admin|definidor=false|config=|acl={=X/supabase_auth_admin,supabase_auth_admin=X/supabase_auth_admin,dashboard_user=X/supabase_auth_admin}
+funcao|auth|jwt()|dono=supabase_auth_admin|definidor=false|config=|acl={=X/supabase_auth_admin,postgres=X/supabase_auth_admin,supabase_auth_admin=X/supabase_auth_admin,dashboard_user=X/supabase_auth_admin}
+funcao|auth|role()|dono=supabase_auth_admin|definidor=false|config=|acl={=X/supabase_auth_admin,supabase_auth_admin=X/supabase_auth_admin,dashboard_user=X/supabase_auth_admin}
+funcao|auth|uid()|dono=supabase_auth_admin|definidor=false|config=|acl={=X/supabase_auth_admin,supabase_auth_admin=X/supabase_auth_admin,dashboard_user=X/supabase_auth_admin}
+funcao|extensions|armor(bytea)|dono=supabase_admin|definidor=false|config=|acl={=X/supabase_admin,supabase_admin=X/supabase_admin,dashboard_user=X/supabase_admin,postgres=X*/supabase_admin}
+funcao|extensions|armor(bytea, text[], text[])|dono=supabase_admin|definidor=false|config=|acl={=X/supabase_admin,supabase_admin=X/supabase_admin,dashboard_user=X/supabase_admin,postgres=X*/supabase_admin}
+funcao|extensions|crypt(text, text)|dono=supabase_admin|definidor=false|config=|acl={=X/supabase_admin,supabase_admin=X/supabase_admin,dashboard_user=X/supabase_admin,postgres=X*/supabase_admin}
+funcao|extensions|dearmor(text)|dono=supabase_admin|definidor=false|config=|acl={=X/supabase_admin,supabase_admin=X/supabase_admin,dashboard_user=X/supabase_admin,postgres=X*/supabase_admin}
+funcao|extensions|decrypt(bytea, bytea, text)|dono=supabase_admin|definidor=false|config=|acl={=X/supabase_admin,supabase_admin=X/supabase_admin,dashboard_user=X/supabase_admin,postgres=X*/supabase_admin}
+funcao|extensions|decrypt_iv(bytea, bytea, bytea, text)|dono=supabase_admin|definidor=false|config=|acl={=X/supabase_admin,supabase_admin=X/supabase_admin,dashboard_user=X/supabase_admin,postgres=X*/supabase_admin}
+funcao|extensions|digest(bytea, text)|dono=supabase_admin|definidor=false|config=|acl={=X/supabase_admin,supabase_admin=X/supabase_admin,dashboard_user=X/supabase_admin,postgres=X*/supabase_admin}
+funcao|extensions|digest(text, text)|dono=supabase_admin|definidor=false|config=|acl={=X/supabase_admin,supabase_admin=X/supabase_admin,dashboard_user=X/supabase_admin,postgres=X*/supabase_admin}
+funcao|extensions|encrypt(bytea, bytea, text)|dono=supabase_admin|definidor=false|config=|acl={=X/supabase_admin,supabase_admin=X/supabase_admin,dashboard_user=X/supabase_admin,postgres=X*/supabase_admin}
+funcao|extensions|encrypt_iv(bytea, bytea, bytea, text)|dono=supabase_admin|definidor=false|config=|acl={=X/supabase_admin,supabase_admin=X/supabase_admin,dashboard_user=X/supabase_admin,postgres=X*/supabase_admin}
+funcao|extensions|gen_random_bytes(integer)|dono=supabase_admin|definidor=false|config=|acl={=X/supabase_admin,supabase_admin=X/supabase_admin,dashboard_user=X/supabase_admin,postgres=X*/supabase_admin}
+funcao|extensions|gen_random_uuid()|dono=supabase_admin|definidor=false|config=|acl={=X/supabase_admin,supabase_admin=X/supabase_admin,dashboard_user=X/supabase_admin,postgres=X*/supabase_admin}
+funcao|extensions|gen_salt(text)|dono=supabase_admin|definidor=false|config=|acl={=X/supabase_admin,supabase_admin=X/supabase_admin,dashboard_user=X/supabase_admin,postgres=X*/supabase_admin}
+funcao|extensions|gen_salt(text, integer)|dono=supabase_admin|definidor=false|config=|acl={=X/supabase_admin,supabase_admin=X/supabase_admin,dashboard_user=X/supabase_admin,postgres=X*/supabase_admin}
+funcao|extensions|grant_pg_cron_access()|dono=supabase_admin|definidor=false|config=search_path=pg_catalog, pg_temp|acl={=X/supabase_admin,supabase_admin=X*/supabase_admin,dashboard_user=X/supabase_admin}
+funcao|extensions|grant_pg_graphql_access()|dono=supabase_admin|definidor=false|config=search_path=pg_catalog, pg_temp|acl={=X/supabase_admin,supabase_admin=X/supabase_admin,postgres=X*/supabase_admin}
+funcao|extensions|grant_pg_net_access()|dono=supabase_admin|definidor=false|config=|acl={=X/supabase_admin,supabase_admin=X*/supabase_admin,dashboard_user=X/supabase_admin}
+funcao|extensions|hmac(bytea, bytea, text)|dono=supabase_admin|definidor=false|config=|acl={=X/supabase_admin,supabase_admin=X/supabase_admin,dashboard_user=X/supabase_admin,postgres=X*/supabase_admin}
+funcao|extensions|hmac(text, text, text)|dono=supabase_admin|definidor=false|config=|acl={=X/supabase_admin,supabase_admin=X/supabase_admin,dashboard_user=X/supabase_admin,postgres=X*/supabase_admin}
+funcao|extensions|pg_stat_statements(showtext boolean, OUT userid oid, OUT dbid oid, OUT toplevel boolean, OUT queryid bigint, OUT query text, OUT plans bigint, OUT total_plan_time double precision, OUT min_plan_time double precision, OUT max_plan_time double precision, OUT mean_plan_time double precision, OUT stddev_plan_time double precision, OUT calls bigint, OUT total_exec_time double precision, OUT min_exec_time double precision, OUT max_exec_time double precision, OUT mean_exec_time double precision, OUT stddev_exec_time double precision, OUT rows bigint, OUT shared_blks_hit bigint, OUT shared_blks_read bigint, OUT shared_blks_dirtied bigint, OUT shared_blks_written bigint, OUT local_blks_hit bigint, OUT local_blks_read bigint, OUT local_blks_dirtied bigint, OUT local_blks_written bigint, OUT temp_blks_read bigint, OUT temp_blks_written bigint, OUT shared_blk_read_time double precision, OUT shared_blk_write_time double precision, OUT local_blk_read_time double precision, OUT local_blk_write_time double precision, OUT temp_blk_read_time double precision, OUT temp_blk_write_time double precision, OUT wal_records bigint, OUT wal_fpi bigint, OUT wal_bytes numeric, OUT jit_functions bigint, OUT jit_generation_time double precision, OUT jit_inlining_count bigint, OUT jit_inlining_time double precision, OUT jit_optimization_count bigint, OUT jit_optimization_time double precision, OUT jit_emission_count bigint, OUT jit_emission_time double precision, OUT jit_deform_count bigint, OUT jit_deform_time double precision, OUT stats_since timestamp with time zone, OUT minmax_stats_since timestamp with time zone)|dono=supabase_admin|definidor=false|config=|acl={=X/supabase_admin,supabase_admin=X/supabase_admin,postgres=X*/supabase_admin}
+funcao|extensions|pg_stat_statements_info(OUT dealloc bigint, OUT stats_reset timestamp with time zone)|dono=supabase_admin|definidor=false|config=|acl={=X/supabase_admin,supabase_admin=X/supabase_admin,postgres=X*/supabase_admin}
+funcao|extensions|pg_stat_statements_reset(userid oid, dbid oid, queryid bigint, minmax_only boolean)|dono=supabase_admin|definidor=false|config=|acl={supabase_admin=X/supabase_admin,postgres=X*/supabase_admin}
+funcao|extensions|pgp_armor_headers(text, OUT key text, OUT value text)|dono=supabase_admin|definidor=false|config=|acl={=X/supabase_admin,supabase_admin=X/supabase_admin,dashboard_user=X/supabase_admin,postgres=X*/supabase_admin}
+funcao|extensions|pgp_key_id(bytea)|dono=supabase_admin|definidor=false|config=|acl={=X/supabase_admin,supabase_admin=X/supabase_admin,dashboard_user=X/supabase_admin,postgres=X*/supabase_admin}
+funcao|extensions|pgp_pub_decrypt(bytea, bytea)|dono=supabase_admin|definidor=false|config=|acl={=X/supabase_admin,supabase_admin=X/supabase_admin,dashboard_user=X/supabase_admin,postgres=X*/supabase_admin}
+funcao|extensions|pgp_pub_decrypt(bytea, bytea, text)|dono=supabase_admin|definidor=false|config=|acl={=X/supabase_admin,supabase_admin=X/supabase_admin,dashboard_user=X/supabase_admin,postgres=X*/supabase_admin}
+funcao|extensions|pgp_pub_decrypt(bytea, bytea, text, text)|dono=supabase_admin|definidor=false|config=|acl={=X/supabase_admin,supabase_admin=X/supabase_admin,dashboard_user=X/supabase_admin,postgres=X*/supabase_admin}
+funcao|extensions|pgp_pub_decrypt_bytea(bytea, bytea)|dono=supabase_admin|definidor=false|config=|acl={=X/supabase_admin,supabase_admin=X/supabase_admin,dashboard_user=X/supabase_admin,postgres=X*/supabase_admin}
+funcao|extensions|pgp_pub_decrypt_bytea(bytea, bytea, text)|dono=supabase_admin|definidor=false|config=|acl={=X/supabase_admin,supabase_admin=X/supabase_admin,dashboard_user=X/supabase_admin,postgres=X*/supabase_admin}
+funcao|extensions|pgp_pub_decrypt_bytea(bytea, bytea, text, text)|dono=supabase_admin|definidor=false|config=|acl={=X/supabase_admin,supabase_admin=X/supabase_admin,dashboard_user=X/supabase_admin,postgres=X*/supabase_admin}
+funcao|extensions|pgp_pub_encrypt(text, bytea)|dono=supabase_admin|definidor=false|config=|acl={=X/supabase_admin,supabase_admin=X/supabase_admin,dashboard_user=X/supabase_admin,postgres=X*/supabase_admin}
+funcao|extensions|pgp_pub_encrypt(text, bytea, text)|dono=supabase_admin|definidor=false|config=|acl={=X/supabase_admin,supabase_admin=X/supabase_admin,dashboard_user=X/supabase_admin,postgres=X*/supabase_admin}
+funcao|extensions|pgp_pub_encrypt_bytea(bytea, bytea)|dono=supabase_admin|definidor=false|config=|acl={=X/supabase_admin,supabase_admin=X/supabase_admin,dashboard_user=X/supabase_admin,postgres=X*/supabase_admin}
+funcao|extensions|pgp_pub_encrypt_bytea(bytea, bytea, text)|dono=supabase_admin|definidor=false|config=|acl={=X/supabase_admin,supabase_admin=X/supabase_admin,dashboard_user=X/supabase_admin,postgres=X*/supabase_admin}
+funcao|extensions|pgp_sym_decrypt(bytea, text)|dono=supabase_admin|definidor=false|config=|acl={=X/supabase_admin,supabase_admin=X/supabase_admin,dashboard_user=X/supabase_admin,postgres=X*/supabase_admin}
+funcao|extensions|pgp_sym_decrypt(bytea, text, text)|dono=supabase_admin|definidor=false|config=|acl={=X/supabase_admin,supabase_admin=X/supabase_admin,dashboard_user=X/supabase_admin,postgres=X*/supabase_admin}
+funcao|extensions|pgp_sym_decrypt_bytea(bytea, text)|dono=supabase_admin|definidor=false|config=|acl={=X/supabase_admin,supabase_admin=X/supabase_admin,dashboard_user=X/supabase_admin,postgres=X*/supabase_admin}
+funcao|extensions|pgp_sym_decrypt_bytea(bytea, text, text)|dono=supabase_admin|definidor=false|config=|acl={=X/supabase_admin,supabase_admin=X/supabase_admin,dashboard_user=X/supabase_admin,postgres=X*/supabase_admin}
+funcao|extensions|pgp_sym_encrypt(text, text)|dono=supabase_admin|definidor=false|config=|acl={=X/supabase_admin,supabase_admin=X/supabase_admin,dashboard_user=X/supabase_admin,postgres=X*/supabase_admin}
+funcao|extensions|pgp_sym_encrypt(text, text, text)|dono=supabase_admin|definidor=false|config=|acl={=X/supabase_admin,supabase_admin=X/supabase_admin,dashboard_user=X/supabase_admin,postgres=X*/supabase_admin}
+funcao|extensions|pgp_sym_encrypt_bytea(bytea, text)|dono=supabase_admin|definidor=false|config=|acl={=X/supabase_admin,supabase_admin=X/supabase_admin,dashboard_user=X/supabase_admin,postgres=X*/supabase_admin}
+funcao|extensions|pgp_sym_encrypt_bytea(bytea, text, text)|dono=supabase_admin|definidor=false|config=|acl={=X/supabase_admin,supabase_admin=X/supabase_admin,dashboard_user=X/supabase_admin,postgres=X*/supabase_admin}
+funcao|extensions|pgrst_ddl_watch()|dono=supabase_admin|definidor=false|config=search_path=pg_catalog, pg_temp|acl={=X/supabase_admin,supabase_admin=X/supabase_admin,postgres=X*/supabase_admin}
+funcao|extensions|pgrst_drop_watch()|dono=supabase_admin|definidor=false|config=search_path=pg_catalog, pg_temp|acl={=X/supabase_admin,supabase_admin=X/supabase_admin,postgres=X*/supabase_admin}
+funcao|extensions|set_graphql_placeholder()|dono=supabase_admin|definidor=false|config=search_path=pg_catalog, pg_temp|acl={=X/supabase_admin,supabase_admin=X/supabase_admin,postgres=X*/supabase_admin}
+funcao|extensions|uuid_generate_v1()|dono=supabase_admin|definidor=false|config=|acl={=X/supabase_admin,supabase_admin=X/supabase_admin,dashboard_user=X/supabase_admin,postgres=X*/supabase_admin}
+funcao|extensions|uuid_generate_v1mc()|dono=supabase_admin|definidor=false|config=|acl={=X/supabase_admin,supabase_admin=X/supabase_admin,dashboard_user=X/supabase_admin,postgres=X*/supabase_admin}
+funcao|extensions|uuid_generate_v3(namespace uuid, name text)|dono=supabase_admin|definidor=false|config=|acl={=X/supabase_admin,supabase_admin=X/supabase_admin,dashboard_user=X/supabase_admin,postgres=X*/supabase_admin}
+funcao|extensions|uuid_generate_v4()|dono=supabase_admin|definidor=false|config=|acl={=X/supabase_admin,supabase_admin=X/supabase_admin,dashboard_user=X/supabase_admin,postgres=X*/supabase_admin}
+funcao|extensions|uuid_generate_v5(namespace uuid, name text)|dono=supabase_admin|definidor=false|config=|acl={=X/supabase_admin,supabase_admin=X/supabase_admin,dashboard_user=X/supabase_admin,postgres=X*/supabase_admin}
+funcao|extensions|uuid_nil()|dono=supabase_admin|definidor=false|config=|acl={=X/supabase_admin,supabase_admin=X/supabase_admin,dashboard_user=X/supabase_admin,postgres=X*/supabase_admin}
+funcao|extensions|uuid_ns_dns()|dono=supabase_admin|definidor=false|config=|acl={=X/supabase_admin,supabase_admin=X/supabase_admin,dashboard_user=X/supabase_admin,postgres=X*/supabase_admin}
+funcao|extensions|uuid_ns_oid()|dono=supabase_admin|definidor=false|config=|acl={=X/supabase_admin,supabase_admin=X/supabase_admin,dashboard_user=X/supabase_admin,postgres=X*/supabase_admin}
+funcao|extensions|uuid_ns_url()|dono=supabase_admin|definidor=false|config=|acl={=X/supabase_admin,supabase_admin=X/supabase_admin,dashboard_user=X/supabase_admin,postgres=X*/supabase_admin}
+funcao|extensions|uuid_ns_x500()|dono=supabase_admin|definidor=false|config=|acl={=X/supabase_admin,supabase_admin=X/supabase_admin,dashboard_user=X/supabase_admin,postgres=X*/supabase_admin}
+funcao|graphql_public|graphql("operationName" text, query text, variables jsonb, extensions jsonb)|dono=supabase_admin|definidor=false|config=|acl={=X/supabase_admin,supabase_admin=X/supabase_admin,postgres=X/supabase_admin,anon=X/supabase_admin,authenticated=X/supabase_admin,service_role=X/supabase_admin}
+funcao|pgbouncer|get_auth(p_usename text)|dono=supabase_admin|definidor=true|config=search_path=""|acl={supabase_admin=X/supabase_admin,pgbouncer=X/supabase_admin}
+funcao|realtime|apply_rls(wal jsonb, max_record_bytes integer)|dono=supabase_realtime_admin|definidor=false|config=|acl={=X/supabase_realtime_admin,supabase_realtime_admin=X/supabase_realtime_admin,postgres=X/supabase_realtime_admin,dashboard_user=X/supabase_realtime_admin,anon=X/supabase_realtime_admin,authenticated=X/supabase_realtime_admin,service_role=X/supabase_realtime_admin}
+funcao|realtime|authorize(role_name text, topic_name text, claims text, sub text, headers text, read_extensions text[], write_extensions text[], OUT read_allowed boolean[], OUT write_allowed boolean[])|dono=supabase_realtime_admin|definidor=false|config=|acl={=X/supabase_realtime_admin,supabase_realtime_admin=X/supabase_realtime_admin,postgres=X/supabase_realtime_admin,dashboard_user=X/supabase_realtime_admin}
+funcao|realtime|broadcast_changes(topic_name text, event_name text, operation text, table_name text, table_schema text, new record, old record, level text)|dono=supabase_realtime_admin|definidor=false|config=|acl={=X/supabase_realtime_admin,supabase_realtime_admin=X/supabase_realtime_admin,postgres=X/supabase_realtime_admin,dashboard_user=X/supabase_realtime_admin}
+funcao|realtime|build_prepared_statement_sql(prepared_statement_name text, entity regclass, columns realtime.wal_column[])|dono=supabase_realtime_admin|definidor=false|config=|acl={=X/supabase_realtime_admin,supabase_realtime_admin=X/supabase_realtime_admin,postgres=X/supabase_realtime_admin,dashboard_user=X/supabase_realtime_admin,anon=X/supabase_realtime_admin,authenticated=X/supabase_realtime_admin,service_role=X/supabase_realtime_admin}
+funcao|realtime|cast(val text, type_ regtype)|dono=supabase_realtime_admin|definidor=false|config=|acl={=X/supabase_realtime_admin,supabase_realtime_admin=X/supabase_realtime_admin,postgres=X/supabase_realtime_admin,dashboard_user=X/supabase_realtime_admin,anon=X/supabase_realtime_admin,authenticated=X/supabase_realtime_admin,service_role=X/supabase_realtime_admin}
+funcao|realtime|check_equality_op(op realtime.equality_op, type_ regtype, val_1 text, val_2 text)|dono=supabase_realtime_admin|definidor=false|config=|acl={=X/supabase_realtime_admin,supabase_realtime_admin=X/supabase_realtime_admin,postgres=X/supabase_realtime_admin,dashboard_user=X/supabase_realtime_admin,anon=X/supabase_realtime_admin,authenticated=X/supabase_realtime_admin,service_role=X/supabase_realtime_admin}
+funcao|realtime|check_equality_op(op realtime.equality_op, type_ regtype, val_1 text, val_2 text, negate boolean)|dono=supabase_realtime_admin|definidor=false|config=|acl={=X/supabase_realtime_admin,supabase_realtime_admin=X/supabase_realtime_admin,postgres=X/supabase_realtime_admin,dashboard_user=X/supabase_realtime_admin,anon=X/supabase_realtime_admin,authenticated=X/supabase_realtime_admin,service_role=X/supabase_realtime_admin}
+funcao|realtime|filters_hash(filters realtime.user_defined_filter[])|dono=supabase_realtime_admin|definidor=false|config=|acl={=X/supabase_realtime_admin,supabase_realtime_admin=X/supabase_realtime_admin,postgres=X/supabase_realtime_admin,dashboard_user=X/supabase_realtime_admin,anon=X/supabase_realtime_admin,authenticated=X/supabase_realtime_admin,service_role=X/supabase_realtime_admin}
+funcao|realtime|is_visible_through_filters(columns realtime.wal_column[], filters realtime.user_defined_filter[])|dono=supabase_realtime_admin|definidor=false|config=|acl={=X/supabase_realtime_admin,supabase_realtime_admin=X/supabase_realtime_admin,postgres=X/supabase_realtime_admin,dashboard_user=X/supabase_realtime_admin,anon=X/supabase_realtime_admin,authenticated=X/supabase_realtime_admin,service_role=X/supabase_realtime_admin}
+funcao|realtime|list_changes(publication name, slot_name name, max_changes integer, max_record_bytes integer)|dono=supabase_realtime_admin|definidor=false|config=log_min_messages=fatal|acl={=X/supabase_realtime_admin,supabase_realtime_admin=X/supabase_realtime_admin,postgres=X/supabase_realtime_admin,dashboard_user=X/supabase_realtime_admin}
+funcao|realtime|list_changes_sync(publication name, slot_name name, max_changes integer, max_record_bytes integer)|dono=supabase_realtime_admin|definidor=false|config=log_min_messages=fatal|acl={=X/supabase_realtime_admin,supabase_realtime_admin=X/supabase_realtime_admin,postgres=X/supabase_realtime_admin,dashboard_user=X/supabase_realtime_admin}
+funcao|realtime|quote_wal2json(entity regclass)|dono=supabase_realtime_admin|definidor=false|config=|acl={=X/supabase_realtime_admin,supabase_realtime_admin=X/supabase_realtime_admin,postgres=X/supabase_realtime_admin,dashboard_user=X/supabase_realtime_admin,anon=X/supabase_realtime_admin,authenticated=X/supabase_realtime_admin,service_role=X/supabase_realtime_admin}
+funcao|realtime|send(payload jsonb, event text, topic text, private boolean)|dono=supabase_realtime_admin|definidor=false|config=|acl={=X/supabase_realtime_admin,supabase_realtime_admin=X/supabase_realtime_admin,postgres=X/supabase_realtime_admin,dashboard_user=X/supabase_realtime_admin}
+funcao|realtime|send_binary(payload bytea, event text, topic text, private boolean)|dono=supabase_realtime_admin|definidor=false|config=|acl={=X/supabase_realtime_admin,supabase_realtime_admin=X/supabase_realtime_admin,postgres=X/supabase_realtime_admin,dashboard_user=X/supabase_realtime_admin}
+funcao|realtime|settled_changes(slot_name name, max_changes integer, VARIADIC opts text[])|dono=supabase_realtime_admin|definidor=false|config=|acl={=X/supabase_realtime_admin,supabase_realtime_admin=X/supabase_realtime_admin,postgres=X/supabase_realtime_admin,dashboard_user=X/supabase_realtime_admin}
+funcao|realtime|subscription_check_filters()|dono=supabase_realtime_admin|definidor=false|config=|acl={=X/supabase_realtime_admin,supabase_realtime_admin=X/supabase_realtime_admin,postgres=X/supabase_realtime_admin,dashboard_user=X/supabase_realtime_admin,anon=X/supabase_realtime_admin,authenticated=X/supabase_realtime_admin,service_role=X/supabase_realtime_admin}
+funcao|realtime|to_regrole(role_name text)|dono=supabase_realtime_admin|definidor=false|config=|acl={=X/supabase_realtime_admin,supabase_realtime_admin=X/supabase_realtime_admin,postgres=X/supabase_realtime_admin,dashboard_user=X/supabase_realtime_admin,anon=X/supabase_realtime_admin,authenticated=X/supabase_realtime_admin,service_role=X/supabase_realtime_admin}
+funcao|realtime|topic()|dono=supabase_realtime_admin|definidor=false|config=|acl={=X/supabase_realtime_admin,supabase_realtime_admin=X/supabase_realtime_admin,postgres=X/supabase_realtime_admin,dashboard_user=X/supabase_realtime_admin}
+funcao|realtime|wal2json_escape_identifier(name text)|dono=supabase_realtime_admin|definidor=false|config=|acl={=X/supabase_realtime_admin,supabase_realtime_admin=X/supabase_realtime_admin,postgres=X/supabase_realtime_admin,dashboard_user=X/supabase_realtime_admin}
+funcao|storage|allow_any_operation(expected_operations text[])|dono=supabase_storage_admin|definidor=false|config=|acl=
+funcao|storage|allow_only_operation(expected_operation text)|dono=supabase_storage_admin|definidor=false|config=|acl=
+funcao|storage|can_insert_object(bucketid text, name text, owner uuid, metadata jsonb)|dono=supabase_storage_admin|definidor=false|config=|acl=
+funcao|storage|delete_lifecycle_objects(object_ids uuid[])|dono=supabase_storage_admin|definidor=false|config=|acl={supabase_storage_admin=X/supabase_storage_admin,postgres=X/supabase_storage_admin,service_role=X/supabase_storage_admin}
+funcao|storage|enforce_bucket_lifecycle_service_role()|dono=supabase_storage_admin|definidor=false|config=search_path=pg_catalog|acl=
+funcao|storage|enforce_bucket_name_length()|dono=supabase_storage_admin|definidor=false|config=|acl=
+funcao|storage|enforce_versioning_status_transition()|dono=supabase_storage_admin|definidor=false|config=|acl=
+funcao|storage|extension(name text)|dono=supabase_storage_admin|definidor=false|config=|acl=
+funcao|storage|filename(name text)|dono=supabase_storage_admin|definidor=false|config=|acl=
+funcao|storage|foldername(name text)|dono=supabase_storage_admin|definidor=false|config=|acl=
+funcao|storage|get_common_prefix(p_key text, p_prefix text, p_delimiter text)|dono=supabase_storage_admin|definidor=false|config=|acl=
+funcao|storage|get_size_by_bucket(noncurrent_versions text, delete_markers text)|dono=supabase_storage_admin|definidor=false|config=|acl=
+funcao|storage|list_multipart_uploads_with_delimiter(bucket_id text, prefix_param text, delimiter_param text, max_keys integer, next_key_token text, next_upload_token text, raw_prefix_param text)|dono=supabase_storage_admin|definidor=false|config=|acl=
+funcao|storage|list_objects_with_delimiter(_bucket_id text, prefix_param text, delimiter_param text, max_keys integer, start_after text, next_token text, sort_order text, noncurrent_versions text, delete_markers text, next_token_archived_at timestamp with time zone, next_token_version text)|dono=supabase_storage_admin|definidor=false|config=|acl=
+funcao|storage|operation()|dono=supabase_storage_admin|definidor=false|config=|acl=
+funcao|storage|protect_active_lifecycle_states()|dono=supabase_storage_admin|definidor=true|config=search_path=pg_catalog|acl={supabase_storage_admin=X/supabase_storage_admin}
+funcao|storage|protect_bucket_control_columns()|dono=supabase_storage_admin|definidor=false|config=search_path=pg_catalog|acl=
+funcao|storage|protect_delete()|dono=supabase_storage_admin|definidor=false|config=|acl=
+funcao|storage|reconcile_lifecycle_state(target_bucket_id text, policy_changed boolean)|dono=supabase_storage_admin|definidor=true|config=search_path=pg_catalog|acl={supabase_storage_admin=X/supabase_storage_admin,postgres=X/supabase_storage_admin,service_role=X/supabase_storage_admin}
+funcao|storage|search(prefix text, bucketname text, limits integer, levels integer, offsets integer, search text, sortcolumn text, sortorder text, noncurrent_versions text, delete_markers text)|dono=supabase_storage_admin|definidor=false|config=|acl=
+funcao|storage|search_by_timestamp(p_prefix text, p_bucket_id text, p_limit integer, p_level integer, p_start_after text, p_sort_order text, p_sort_column text, p_sort_column_after text, noncurrent_versions text, delete_markers text, p_start_after_version text)|dono=supabase_storage_admin|definidor=false|config=|acl=
+funcao|storage|search_v2(prefix text, bucket_name text, limits integer, levels integer, start_after text, sort_order text, sort_column text, sort_column_after text, noncurrent_versions text, delete_markers text, start_after_archived_at timestamp with time zone, start_after_version text, start_after_is_continuation boolean)|dono=supabase_storage_admin|definidor=false|config=|acl=
+funcao|storage|update_updated_at_column()|dono=supabase_storage_admin|definidor=false|config=|acl=
+funcao|storage|wake_lifecycle_state()|dono=supabase_storage_admin|definidor=true|config=search_path=pg_catalog|acl={supabase_storage_admin=X/supabase_storage_admin}
+funcao|supabase_functions|http_request()|dono=supabase_functions_admin|definidor=true|config=search_path=supabase_functions|acl={supabase_functions_admin=X/supabase_functions_admin,postgres=X/supabase_functions_admin,anon=X/supabase_functions_admin,authenticated=X/supabase_functions_admin,service_role=X/supabase_functions_admin}
+funcao|vault|_crypto_aead_det_decrypt(message bytea, additional bytea, key_id bigint, context bytea, nonce bytea)|dono=supabase_admin|definidor=false|config=|acl={supabase_admin=X/supabase_admin,postgres=X*/supabase_admin,service_role=X/supabase_admin}
+funcao|vault|_crypto_aead_det_encrypt(message bytea, additional bytea, key_id bigint, context bytea, nonce bytea)|dono=supabase_admin|definidor=false|config=|acl={supabase_admin=X/supabase_admin}
+funcao|vault|_crypto_aead_det_noncegen()|dono=supabase_admin|definidor=false|config=|acl={supabase_admin=X/supabase_admin}
+funcao|vault|create_secret(new_secret text, new_name text, new_description text, new_key_id uuid)|dono=supabase_admin|definidor=true|config=search_path=pg_catalog, pg_temp|acl={supabase_admin=X/supabase_admin,postgres=X*/supabase_admin,service_role=X/supabase_admin}
+funcao|vault|update_secret(secret_id uuid, new_secret text, new_name text, new_description text, new_key_id uuid)|dono=supabase_admin|definidor=true|config=search_path=pg_catalog, pg_temp|acl={supabase_admin=X/supabase_admin,postgres=X*/supabase_admin,service_role=X/supabase_admin}
+membro|anon|authenticator|concedente=supabase_admin|admin=false|herda=false|set=true
+membro|anon|postgres|concedente=supabase_admin|admin=true|herda=true|set=true
+membro|anon|supabase_realtime_admin|concedente=supabase_admin|admin=false|herda=false|set=true
+membro|authenticated|authenticator|concedente=supabase_admin|admin=false|herda=false|set=true
+membro|authenticated|postgres|concedente=supabase_admin|admin=true|herda=true|set=true
+membro|authenticated|supabase_realtime_admin|concedente=supabase_admin|admin=false|herda=false|set=true
+membro|authenticator|postgres|concedente=supabase_admin|admin=true|herda=true|set=true
+membro|authenticator|supabase_storage_admin|concedente=supabase_admin|admin=false|herda=false|set=true
+membro|pg_create_subscription|postgres|concedente=supabase_admin|admin=true|herda=true|set=true
+membro|pg_monitor|postgres|concedente=supabase_admin|admin=true|herda=true|set=true
+membro|pg_monitor|supabase_etl_admin|concedente=supabase_admin|admin=false|herda=true|set=true
+membro|pg_monitor|supabase_read_only_user|concedente=supabase_admin|admin=false|herda=true|set=true
+membro|pg_read_all_data|postgres|concedente=supabase_admin|admin=true|herda=true|set=true
+membro|pg_read_all_data|supabase_etl_admin|concedente=supabase_admin|admin=false|herda=true|set=true
+membro|pg_read_all_data|supabase_read_only_user|concedente=supabase_admin|admin=false|herda=true|set=true
+membro|pg_signal_backend|postgres|concedente=supabase_admin|admin=true|herda=true|set=true
+membro|service_role|authenticator|concedente=supabase_admin|admin=false|herda=false|set=true
+membro|service_role|postgres|concedente=supabase_admin|admin=true|herda=true|set=true
+membro|service_role|supabase_realtime_admin|concedente=supabase_admin|admin=false|herda=false|set=true
+membro|supabase_functions_admin|postgres|concedente=supabase_admin|admin=false|herda=true|set=true
+membro|supabase_privileged_role|postgres|concedente=supabase_admin|admin=false|herda=true|set=true
+membro|supabase_privileged_role|supabase_etl_admin|concedente=supabase_admin|admin=false|herda=true|set=true
+objeto|_realtime|extensions|tipo=r|dono=supabase_admin|rls=false|forcado=false|acl=
+objeto|_realtime|feature_flags|tipo=r|dono=supabase_admin|rls=false|forcado=false|acl=
+objeto|_realtime|schema_migrations|tipo=r|dono=supabase_admin|rls=false|forcado=false|acl=
+objeto|_realtime|tenants|tipo=r|dono=supabase_admin|rls=false|forcado=false|acl=
+objeto|auth|audit_log_entries|tipo=r|dono=supabase_auth_admin|rls=true|forcado=false|acl={supabase_auth_admin=arwdDxtm/supabase_auth_admin,dashboard_user=arwdDxtm/supabase_auth_admin,postgres=ar*wdDxtm/supabase_auth_admin}
+objeto|auth|custom_oauth_providers|tipo=r|dono=supabase_auth_admin|rls=false|forcado=false|acl={postgres=arwdDxtm/supabase_auth_admin,supabase_auth_admin=arwdDxtm/supabase_auth_admin,dashboard_user=arwdDxtm/supabase_auth_admin}
+objeto|auth|flow_state|tipo=r|dono=supabase_auth_admin|rls=true|forcado=false|acl={postgres=ar*wdDxtm/supabase_auth_admin,supabase_auth_admin=arwdDxtm/supabase_auth_admin,dashboard_user=arwdDxtm/supabase_auth_admin}
+objeto|auth|identities|tipo=r|dono=supabase_auth_admin|rls=true|forcado=false|acl={postgres=ar*wdDxtm/supabase_auth_admin,supabase_auth_admin=arwdDxtm/supabase_auth_admin,dashboard_user=arwdDxtm/supabase_auth_admin}
+objeto|auth|instances|tipo=r|dono=supabase_auth_admin|rls=true|forcado=false|acl={supabase_auth_admin=arwdDxtm/supabase_auth_admin,dashboard_user=arwdDxtm/supabase_auth_admin,postgres=ar*wdDxtm/supabase_auth_admin}
+objeto|auth|mfa_amr_claims|tipo=r|dono=supabase_auth_admin|rls=true|forcado=false|acl={postgres=ar*wdDxtm/supabase_auth_admin,supabase_auth_admin=arwdDxtm/supabase_auth_admin,dashboard_user=arwdDxtm/supabase_auth_admin}
+objeto|auth|mfa_challenges|tipo=r|dono=supabase_auth_admin|rls=true|forcado=false|acl={postgres=ar*wdDxtm/supabase_auth_admin,supabase_auth_admin=arwdDxtm/supabase_auth_admin,dashboard_user=arwdDxtm/supabase_auth_admin}
+objeto|auth|mfa_factors|tipo=r|dono=supabase_auth_admin|rls=true|forcado=false|acl={postgres=ar*wdDxtm/supabase_auth_admin,supabase_auth_admin=arwdDxtm/supabase_auth_admin,dashboard_user=arwdDxtm/supabase_auth_admin}
+objeto|auth|mfa_recovery_code_sets|tipo=r|dono=supabase_auth_admin|rls=false|forcado=false|acl={postgres=arwdDxtm/supabase_auth_admin,supabase_auth_admin=arwdDxtm/supabase_auth_admin,dashboard_user=arwdDxtm/supabase_auth_admin}
+objeto|auth|mfa_recovery_codes|tipo=r|dono=supabase_auth_admin|rls=false|forcado=false|acl={postgres=arwdDxtm/supabase_auth_admin,supabase_auth_admin=arwdDxtm/supabase_auth_admin,dashboard_user=arwdDxtm/supabase_auth_admin}
+objeto|auth|oauth_authorizations|tipo=r|dono=supabase_auth_admin|rls=false|forcado=false|acl={postgres=arwdDxtm/supabase_auth_admin,supabase_auth_admin=arwdDxtm/supabase_auth_admin,dashboard_user=arwdDxtm/supabase_auth_admin}
+objeto|auth|oauth_client_states|tipo=r|dono=supabase_auth_admin|rls=false|forcado=false|acl={postgres=arwdDxtm/supabase_auth_admin,supabase_auth_admin=arwdDxtm/supabase_auth_admin,dashboard_user=arwdDxtm/supabase_auth_admin}
+objeto|auth|oauth_clients|tipo=r|dono=supabase_auth_admin|rls=false|forcado=false|acl={postgres=arwdDxtm/supabase_auth_admin,supabase_auth_admin=arwdDxtm/supabase_auth_admin,dashboard_user=arwdDxtm/supabase_auth_admin}
+objeto|auth|oauth_consents|tipo=r|dono=supabase_auth_admin|rls=false|forcado=false|acl={postgres=arwdDxtm/supabase_auth_admin,supabase_auth_admin=arwdDxtm/supabase_auth_admin,dashboard_user=arwdDxtm/supabase_auth_admin}
+objeto|auth|one_time_tokens|tipo=r|dono=supabase_auth_admin|rls=true|forcado=false|acl={postgres=ar*wdDxtm/supabase_auth_admin,supabase_auth_admin=arwdDxtm/supabase_auth_admin,dashboard_user=arwdDxtm/supabase_auth_admin}
+objeto|auth|refresh_tokens_id_seq|tipo=S|dono=supabase_auth_admin|rls=false|forcado=false|acl={supabase_auth_admin=rwU/supabase_auth_admin,dashboard_user=rwU/supabase_auth_admin,postgres=rwU/supabase_auth_admin}
+objeto|auth|refresh_tokens|tipo=r|dono=supabase_auth_admin|rls=true|forcado=false|acl={supabase_auth_admin=arwdDxtm/supabase_auth_admin,dashboard_user=arwdDxtm/supabase_auth_admin,postgres=ar*wdDxtm/supabase_auth_admin}
+objeto|auth|saml_providers|tipo=r|dono=supabase_auth_admin|rls=true|forcado=false|acl={postgres=ar*wdDxtm/supabase_auth_admin,supabase_auth_admin=arwdDxtm/supabase_auth_admin,dashboard_user=arwdDxtm/supabase_auth_admin}
+objeto|auth|saml_relay_states|tipo=r|dono=supabase_auth_admin|rls=true|forcado=false|acl={postgres=ar*wdDxtm/supabase_auth_admin,supabase_auth_admin=arwdDxtm/supabase_auth_admin,dashboard_user=arwdDxtm/supabase_auth_admin}
+objeto|auth|schema_migrations|tipo=r|dono=supabase_auth_admin|rls=true|forcado=false|acl={supabase_auth_admin=arwdDxtm/supabase_auth_admin,postgres=r*/supabase_auth_admin}
+objeto|auth|scim_tokens|tipo=r|dono=supabase_auth_admin|rls=false|forcado=false|acl={postgres=arwdDxtm/supabase_auth_admin,supabase_auth_admin=arwdDxtm/supabase_auth_admin,dashboard_user=arwdDxtm/supabase_auth_admin}
+objeto|auth|scim_users|tipo=r|dono=supabase_auth_admin|rls=false|forcado=false|acl={postgres=arwdDxtm/supabase_auth_admin,supabase_auth_admin=arwdDxtm/supabase_auth_admin,dashboard_user=arwdDxtm/supabase_auth_admin}
+objeto|auth|sessions|tipo=r|dono=supabase_auth_admin|rls=true|forcado=false|acl={postgres=ar*wdDxtm/supabase_auth_admin,supabase_auth_admin=arwdDxtm/supabase_auth_admin,dashboard_user=arwdDxtm/supabase_auth_admin}
+objeto|auth|sso_domains|tipo=r|dono=supabase_auth_admin|rls=true|forcado=false|acl={postgres=ar*wdDxtm/supabase_auth_admin,supabase_auth_admin=arwdDxtm/supabase_auth_admin,dashboard_user=arwdDxtm/supabase_auth_admin}
+objeto|auth|sso_providers|tipo=r|dono=supabase_auth_admin|rls=true|forcado=false|acl={postgres=ar*wdDxtm/supabase_auth_admin,supabase_auth_admin=arwdDxtm/supabase_auth_admin,dashboard_user=arwdDxtm/supabase_auth_admin}
+objeto|auth|users|tipo=r|dono=supabase_auth_admin|rls=true|forcado=false|acl={supabase_auth_admin=arwdDxtm/supabase_auth_admin,dashboard_user=arwdDxtm/supabase_auth_admin,postgres=ar*wdDxtm/supabase_auth_admin}
+objeto|auth|webauthn_challenges|tipo=r|dono=supabase_auth_admin|rls=false|forcado=false|acl={postgres=arwdDxtm/supabase_auth_admin,supabase_auth_admin=arwdDxtm/supabase_auth_admin,dashboard_user=arwdDxtm/supabase_auth_admin}
+objeto|auth|webauthn_credentials|tipo=r|dono=supabase_auth_admin|rls=false|forcado=false|acl={postgres=arwdDxtm/supabase_auth_admin,supabase_auth_admin=arwdDxtm/supabase_auth_admin,dashboard_user=arwdDxtm/supabase_auth_admin}
+objeto|extensions|pg_stat_statements_info|tipo=v|dono=supabase_admin|rls=false|forcado=false|acl={supabase_admin=arwdDxtm/supabase_admin,=r/supabase_admin,postgres=a*r*w*d*D*x*t*m*/supabase_admin}
+objeto|extensions|pg_stat_statements|tipo=v|dono=supabase_admin|rls=false|forcado=false|acl={supabase_admin=arwdDxtm/supabase_admin,=r/supabase_admin,postgres=a*r*w*d*D*x*t*m*/supabase_admin}
+objeto|realtime|messages_AAAA_MM_DD|tipo=r|dono=supabase_realtime_admin|rls=false|forcado=false|acl={supabase_realtime_admin=arwdDxtm/supabase_realtime_admin,postgres=a*r*wdDxtm/supabase_realtime_admin,dashboard_user=arwdDxtm/supabase_realtime_admin}
+objeto|realtime|messages|tipo=p|dono=supabase_realtime_admin|rls=true|forcado=false|acl={supabase_realtime_admin=arwdDxtm/supabase_realtime_admin,postgres=a*r*wdDxtm/supabase_realtime_admin,dashboard_user=arwdDxtm/supabase_realtime_admin,anon=arw/supabase_realtime_admin,authenticated=arw/supabase_realtime_admin,service_role=arw/supabase_realtime_admin}
+objeto|realtime|schema_migrations|tipo=r|dono=supabase_admin|rls=false|forcado=false|acl={supabase_admin=arwdDxtm/supabase_admin}
+objeto|realtime|subscription_id_seq|tipo=S|dono=supabase_realtime_admin|rls=false|forcado=false|acl={supabase_realtime_admin=rwU/supabase_realtime_admin,postgres=rwU/supabase_realtime_admin,dashboard_user=rwU/supabase_realtime_admin,anon=U/supabase_realtime_admin,authenticated=U/supabase_realtime_admin,service_role=U/supabase_realtime_admin}
+objeto|realtime|subscription|tipo=r|dono=supabase_realtime_admin|rls=false|forcado=false|acl={supabase_realtime_admin=arwdDxtm/supabase_realtime_admin,postgres=arwdDxtm/supabase_realtime_admin,dashboard_user=arwdDxtm/supabase_realtime_admin,anon=r/supabase_realtime_admin,authenticated=r/supabase_realtime_admin,service_role=r/supabase_realtime_admin}
+objeto|storage|bucket_lifecycle_states|tipo=r|dono=supabase_storage_admin|rls=true|forcado=false|acl={supabase_storage_admin=arwdDxtm/supabase_storage_admin,postgres=arwdDxtm/supabase_storage_admin,service_role=arwdDxtm/supabase_storage_admin}
+objeto|storage|buckets_analytics|tipo=r|dono=supabase_storage_admin|rls=true|forcado=false|acl={supabase_storage_admin=arwdDxtm/supabase_storage_admin,service_role=arwdDxtm/supabase_storage_admin,authenticated=arwd/supabase_storage_admin,anon=arwd/supabase_storage_admin}
+objeto|storage|buckets_vectors|tipo=r|dono=supabase_storage_admin|rls=true|forcado=false|acl={supabase_storage_admin=arwdDxtm/supabase_storage_admin,service_role=r/supabase_storage_admin,anon=r/supabase_storage_admin,authenticated=r/supabase_storage_admin}
+objeto|storage|buckets|tipo=r|dono=supabase_storage_admin|rls=true|forcado=false|acl={supabase_storage_admin=arwdDxtm/supabase_storage_admin,postgres=a*r*w*d*D*x*t*m*/supabase_storage_admin,service_role=arwdDxtm/supabase_storage_admin,authenticated=arwd/supabase_storage_admin,anon=arwd/supabase_storage_admin}
+objeto|storage|iceberg_namespaces|tipo=r|dono=supabase_storage_admin|rls=true|forcado=false|acl={supabase_storage_admin=arwdDxtm/supabase_storage_admin,service_role=arwdDxtm/supabase_storage_admin,authenticated=r/supabase_storage_admin,anon=r/supabase_storage_admin}
+objeto|storage|iceberg_tables|tipo=r|dono=supabase_storage_admin|rls=true|forcado=false|acl={supabase_storage_admin=arwdDxtm/supabase_storage_admin,service_role=arwdDxtm/supabase_storage_admin,authenticated=r/supabase_storage_admin,anon=r/supabase_storage_admin}
+objeto|storage|lifecycle_abandoned_artifacts|tipo=r|dono=supabase_storage_admin|rls=true|forcado=false|acl={supabase_storage_admin=arwdDxtm/supabase_storage_admin,postgres=arwdDxtm/supabase_storage_admin,service_role=arwdDxtm/supabase_storage_admin}
+objeto|storage|migrations|tipo=r|dono=supabase_storage_admin|rls=true|forcado=false|acl=
+objeto|storage|objects|tipo=r|dono=supabase_storage_admin|rls=true|forcado=false|acl={supabase_storage_admin=arwdDxtm/supabase_storage_admin,postgres=a*r*w*d*D*x*t*m*/supabase_storage_admin,service_role=arwdDxtm/supabase_storage_admin,authenticated=arwd/supabase_storage_admin,anon=arwd/supabase_storage_admin}
+objeto|storage|s3_multipart_uploads_parts|tipo=r|dono=supabase_storage_admin|rls=true|forcado=false|acl={supabase_storage_admin=arwdDxtm/supabase_storage_admin,service_role=arwdDxtm/supabase_storage_admin,authenticated=r/supabase_storage_admin,anon=r/supabase_storage_admin}
+objeto|storage|s3_multipart_uploads|tipo=r|dono=supabase_storage_admin|rls=true|forcado=false|acl={supabase_storage_admin=arwdDxtm/supabase_storage_admin,service_role=arwdDxtm/supabase_storage_admin,authenticated=r/supabase_storage_admin,anon=r/supabase_storage_admin}
+objeto|storage|vector_indexes|tipo=r|dono=supabase_storage_admin|rls=true|forcado=false|acl={supabase_storage_admin=arwdDxtm/supabase_storage_admin,service_role=r/supabase_storage_admin,anon=r/supabase_storage_admin,authenticated=r/supabase_storage_admin}
+objeto|supabase_functions|hooks_id_seq|tipo=S|dono=supabase_functions_admin|rls=false|forcado=false|acl={supabase_functions_admin=rwU/supabase_functions_admin,postgres=rwU/supabase_functions_admin,anon=rwU/supabase_functions_admin,authenticated=rwU/supabase_functions_admin,service_role=rwU/supabase_functions_admin}
+objeto|supabase_functions|hooks|tipo=r|dono=supabase_functions_admin|rls=false|forcado=false|acl={supabase_functions_admin=arwdDxtm/supabase_functions_admin,postgres=arwdDxtm/supabase_functions_admin,anon=arwdDxtm/supabase_functions_admin,authenticated=arwdDxtm/supabase_functions_admin,service_role=arwdDxtm/supabase_functions_admin}
+objeto|supabase_functions|migrations|tipo=r|dono=supabase_functions_admin|rls=false|forcado=false|acl={supabase_functions_admin=arwdDxtm/supabase_functions_admin,postgres=arwdDxtm/supabase_functions_admin,anon=arwdDxtm/supabase_functions_admin,authenticated=arwdDxtm/supabase_functions_admin,service_role=arwdDxtm/supabase_functions_admin}
+objeto|vault|decrypted_secrets|tipo=v|dono=supabase_admin|rls=false|forcado=false|acl={supabase_admin=arwdDxtm/supabase_admin,postgres=r*d*D*x*/supabase_admin,service_role=rd/supabase_admin}
+objeto|vault|secrets|tipo=r|dono=supabase_admin|rls=false|forcado=false|acl={supabase_admin=arwdDxtm/supabase_admin,postgres=r*d*D*x*/supabase_admin,service_role=rd/supabase_admin}
+padrao|postgres|public|S|{postgres=rwU/postgres,anon=w/postgres,authenticated=w/postgres,service_role=w/postgres}
+padrao|postgres|public|f|{postgres=X/postgres}
+padrao|postgres|public|r|{postgres=arwdDxtm/postgres,anon=Dxtm/postgres,authenticated=Dxtm/postgres,service_role=Dxtm/postgres}
+padrao|postgres|storage|S|{postgres=rwU/postgres,anon=rwU/postgres,authenticated=rwU/postgres,service_role=rwU/postgres}
+padrao|postgres|storage|f|{postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}
+padrao|postgres|storage|r|{postgres=arwdDxtm/postgres,anon=arwdDxtm/postgres,authenticated=arwdDxtm/postgres,service_role=arwdDxtm/postgres}
+padrao|supabase_admin|extensions|S|{postgres=r*w*U*/supabase_admin}
+padrao|supabase_admin|extensions|f|{postgres=X*/supabase_admin}
+padrao|supabase_admin|extensions|r|{postgres=a*r*w*d*D*x*t*m*/supabase_admin}
+padrao|supabase_admin|graphql_public|S|{postgres=rwU/supabase_admin,anon=rwU/supabase_admin,authenticated=rwU/supabase_admin,service_role=rwU/supabase_admin}
+padrao|supabase_admin|graphql_public|f|{postgres=X/supabase_admin,anon=X/supabase_admin,authenticated=X/supabase_admin,service_role=X/supabase_admin}
+padrao|supabase_admin|graphql_public|r|{postgres=arwdDxtm/supabase_admin,anon=arwdDxtm/supabase_admin,authenticated=arwdDxtm/supabase_admin,service_role=arwdDxtm/supabase_admin}
+padrao|supabase_admin|graphql|S|{postgres=rwU/supabase_admin,anon=rwU/supabase_admin,authenticated=rwU/supabase_admin,service_role=rwU/supabase_admin}
+padrao|supabase_admin|graphql|f|{postgres=X/supabase_admin,anon=X/supabase_admin,authenticated=X/supabase_admin,service_role=X/supabase_admin}
+padrao|supabase_admin|graphql|r|{postgres=arwdDxtm/supabase_admin,anon=arwdDxtm/supabase_admin,authenticated=arwdDxtm/supabase_admin,service_role=arwdDxtm/supabase_admin}
+padrao|supabase_admin|public|S|{postgres=rwU/supabase_admin,anon=rwU/supabase_admin,authenticated=rwU/supabase_admin,service_role=rwU/supabase_admin}
+padrao|supabase_admin|public|f|{postgres=X/supabase_admin,anon=X/supabase_admin,authenticated=X/supabase_admin,service_role=X/supabase_admin}
+padrao|supabase_admin|public|r|{postgres=arwdDxtm/supabase_admin,anon=arwdDxtm/supabase_admin,authenticated=arwdDxtm/supabase_admin,service_role=arwdDxtm/supabase_admin}
+padrao|supabase_admin|realtime|S|{postgres=rwU/supabase_admin,dashboard_user=rwU/supabase_admin}
+padrao|supabase_admin|realtime|f|{postgres=X/supabase_admin,dashboard_user=X/supabase_admin}
+padrao|supabase_admin|realtime|r|{postgres=a*r*wdDxtm/supabase_admin,dashboard_user=arwdDxtm/supabase_admin}
+padrao|supabase_admin|supabase_functions|S|{postgres=rwU/supabase_admin,anon=rwU/supabase_admin,authenticated=rwU/supabase_admin,service_role=rwU/supabase_admin}
+padrao|supabase_admin|supabase_functions|f|{postgres=X/supabase_admin,anon=X/supabase_admin,authenticated=X/supabase_admin,service_role=X/supabase_admin}
+padrao|supabase_admin|supabase_functions|r|{postgres=arwdDxtm/supabase_admin,anon=arwdDxtm/supabase_admin,authenticated=arwdDxtm/supabase_admin,service_role=arwdDxtm/supabase_admin}
+padrao|supabase_auth_admin|auth|S|{postgres=rwU/supabase_auth_admin,dashboard_user=rwU/supabase_auth_admin}
+padrao|supabase_auth_admin|auth|f|{postgres=X/supabase_auth_admin,dashboard_user=X/supabase_auth_admin}
+padrao|supabase_auth_admin|auth|r|{postgres=arwdDxtm/supabase_auth_admin,dashboard_user=arwdDxtm/supabase_auth_admin}
+papel|anon|login=false|super=false|bypass=false|herda=true|criadb=false|criapapel=false|replica=false|limite=-1
+papel|authenticated|login=false|super=false|bypass=false|herda=true|criadb=false|criapapel=false|replica=false|limite=-1
+papel|authenticator|login=true|super=false|bypass=false|herda=false|criadb=false|criapapel=false|replica=false|limite=-1
+papel|dashboard_user|login=false|super=false|bypass=false|herda=true|criadb=true|criapapel=true|replica=true|limite=-1
+papel|pgbouncer|login=true|super=false|bypass=false|herda=true|criadb=false|criapapel=false|replica=false|limite=-1
+papel|postgres|login=true|super=false|bypass=true|herda=true|criadb=true|criapapel=true|replica=true|limite=-1
+papel|service_role|login=false|super=false|bypass=true|herda=true|criadb=false|criapapel=false|replica=false|limite=-1
+papel|supabase_admin|login=true|super=true|bypass=true|herda=true|criadb=true|criapapel=true|replica=true|limite=-1
+papel|supabase_auth_admin|login=true|super=false|bypass=false|herda=false|criadb=false|criapapel=true|replica=false|limite=-1
+papel|supabase_etl_admin|login=true|super=false|bypass=true|herda=true|criadb=false|criapapel=false|replica=true|limite=-1
+papel|supabase_functions_admin|login=true|super=false|bypass=false|herda=false|criadb=false|criapapel=true|replica=false|limite=-1
+papel|supabase_privileged_role|login=false|super=false|bypass=false|herda=true|criadb=false|criapapel=false|replica=false|limite=-1
+papel|supabase_read_only_user|login=true|super=false|bypass=true|herda=true|criadb=false|criapapel=false|replica=false|limite=-1
+papel|supabase_realtime_admin|login=false|super=false|bypass=false|herda=false|criadb=false|criapapel=false|replica=false|limite=-1
+papel|supabase_replication_admin|login=true|super=false|bypass=false|herda=true|criadb=false|criapapel=false|replica=true|limite=-1
+papel|supabase_storage_admin|login=true|super=false|bypass=false|herda=false|criadb=false|criapapel=true|replica=false|limite=-1
+versao|major=17
