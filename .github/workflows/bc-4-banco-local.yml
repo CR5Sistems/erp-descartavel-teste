@@ -131,7 +131,10 @@ jobs:
               || '|' || d.defaclacl::text
               from pg_default_acl d left join pg_namespace n on n.oid = d.defaclnamespace
             union all
-            select 'objeto|' || n.nspname || '|' || c.relname || '|tipo=' || c.relkind::text || '|dono=' || pg_get_userbyid(c.relowner)
+            select distinct 'objeto|' || n.nspname || '|'
+              || case when c.relispartition and n.nspname = 'realtime' and c.relname ~ '^messages_[0-9]{4}_[0-9]{2}_[0-9]{2}$'
+                   then 'messages_AAAA_MM_DD' else c.relname end
+              || '|tipo=' || c.relkind::text || '|dono=' || pg_get_userbyid(c.relowner)
               || '|rls=' || c.relrowsecurity || '|forcado=' || c.relforcerowsecurity || '|acl=' || coalesce(c.relacl::text, '')
               from pg_class c join pg_namespace n on n.oid = c.relnamespace
               where c.relkind in ('r', 'p', 'v', 'm', 'S', 'f') and n.nspname !~ '^pg_' and n.nspname <> 'information_schema'

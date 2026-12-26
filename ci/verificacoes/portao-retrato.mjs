@@ -2,6 +2,7 @@
 // referencia da CLI e com o calendario de vigencia, ambos do commit base da main.
 // Sem rede e sem banco: le so texto. O relatorio traz regra, linha da matriz e nome do
 // objeto do catalogo; nunca valor de ambiente. Falha fechada em qualquer duvida.
+import console from "node:console";
 import { existsSync, lstatSync, readFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import process from "node:process";

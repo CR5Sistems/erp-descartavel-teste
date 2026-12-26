@@ -1,5 +1,6 @@
 // BC-4 (PR 3): casos sinteticos de IMPLEMENTACAO do portao, sobre retratos ficticios, sem banco.
 // Seguem o Esperado da D-2 e do calendario; nao sao gabarito nem teste de aceite.
+import console from "node:console";
 import process from "node:process";
 import { avaliar, lerCalendario, lerRetrato, lerTitulo } from "../portao-retrato.mjs";
 
