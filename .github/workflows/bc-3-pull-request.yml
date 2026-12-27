@@ -1,6 +1,11 @@
 # BC-3 (1c): V2 e verificacoes estaticas no PR (descartavel). Verde nao autoriza merge.
 # Verificador e referencias vem do commit base da main, nunca da versao do PR.
 # Entrada inicial: sem verificador na main, a situacao e pendente; o candidato nao se avalia.
+# PR 4B: build e V3 em jobs separados. "deteccao" le a arvore do PR como dado, sem executar
+# nada dele: a unica pasta de rotas aceita e src/app, pasta real; app/, pages/, src/pages/ ou
+# link simbolico falham. "build" so roda com src/app, executa codigo do PR, nao recebe
+# verificador nem referencias e envia so routes e dynamicRoutes do prerender-manifest.json.
+# "estaticas" nao instala nem executa nada do PR: valida o artefato como entrada nao confiavel.
 name: BC-3 V2 e verificacoes estaticas
 
 'on':
@@ -52,8 +57,136 @@ jobs:
         shell: bash
         run: node confiavel/ci/verificacoes/casos/v2-casos.mjs
 
+  deteccao:
+    name: Deteccao da pasta de rotas, sem executar nada do PR
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      app: ${{ steps.app.outputs.existe }}
+    steps:
+      - name: Checkout do PR
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+          path: pr
+      - name: Preparar Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26.14.0'
+          package-manager-cache: false
+      - name: Detectar aplicativo Next no PR (so src/app, pasta real)
+        id: app
+        shell: bash
+        run: |
+          set -euo pipefail
+          for p in src app pages src/app src/pages; do
+            if [ -L "pr/$p" ]; then
+              echo "FALHA A1: $p e link simbolico. A unica pasta de rotas aceita e src/app, pasta real."
+              exit 1
+            fi
+          done
+          for p in app pages src/pages; do
+            if [ -e "pr/$p" ]; then
+              echo "FALHA A1: pasta de rotas $p fora de src/app. A unica pasta de rotas aceita e src/app."
+              exit 1
+            fi
+          done
+          if [ -e pr/src/app ] && [ ! -d pr/src/app ]; then
+            echo 'FALHA A1: src/app existe e nao e pasta.'
+            exit 1
+          fi
+          if [ -d pr/src/app ]; then
+            echo 'existe=sim' >> "$GITHUB_OUTPUT"
+            echo 'Aplicativo Next em src/app: build em job proprio; V3 com o artefato reduzido do build.'
+            exit 0
+          fi
+          cat > "$RUNNER_TEMP/le-next.mjs" <<'JS'
+          import { readFileSync } from "node:fs";
+          let j;
+          try { j = JSON.parse(readFileSync(process.argv[2], "utf8")); } catch { process.exit(12); }
+          const objeto = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+          const secoes = ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"];
+          process.exit(objeto(j) && secoes.some((s) => objeto(j[s]) && Object.hasOwn(j[s], "next")) ? 10 : 11);
+          JS
+          r=11
+          if [ -L pr/package.json ]; then
+            r=12
+          elif [ -f pr/package.json ]; then
+            r=0
+            node "$RUNNER_TEMP/le-next.mjs" pr/package.json || r=$?
+          fi
+          echo 'existe=nao' >> "$GITHUB_OUTPUT"
+          case "$r" in
+            10) echo 'Next declarado sem aplicativo: build pulado; V3 segue como antes (metodo 2 pendente).' ;;
+            11) echo 'Sem src/app: build pulado; V3 segue como antes (metodo 2 pendente).' ;;
+            12) echo 'Sem src/app e package.json ilegivel (o BC-2 acusa no npm ci): build pulado; V3 segue como antes.' ;;
+            *) echo 'FALHA: leitura do package.json com erro inesperado.'; exit 1 ;;
+          esac
+
+  build:
+    name: Build do aplicativo, com codigo do PR e sem verificador
+    needs: deteccao
+    if: ${{ needs.deteccao.outputs.app == 'sim' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - name: Checkout do PR
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+          path: pr
+      - name: Preparar Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26.14.0'
+          package-manager-cache: false
+      - name: Build do aplicativo
+        shell: bash
+        working-directory: pr
+        run: |
+          npm ci --ignore-scripts
+          ./node_modules/.bin/next build
+      - name: Reduzir o prerender-manifest.json a routes e dynamicRoutes
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ ! -f pr/.next/prerender-manifest.json ]; then
+            echo 'FALHA: o build nao gerou .next/prerender-manifest.json.'
+            exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/saida-build"
+          cat > "$RUNNER_TEMP/reduz.mjs" <<'JS'
+          import { readFileSync, writeFileSync } from "node:fs";
+          const m = JSON.parse(readFileSync(process.argv[2], "utf8"));
+          const objeto = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+          if (!objeto(m) || !objeto(m.routes) || !objeto(m.dynamicRoutes)) {
+            console.log("FALHA: prerender-manifest.json sem routes e dynamicRoutes no formato esperado.");
+            process.exit(1);
+          }
+          writeFileSync(process.argv[3], `${JSON.stringify({ routes: m.routes, dynamicRoutes: m.dynamicRoutes }, null, 2)}\n`);
+          JS
+          node "$RUNNER_TEMP/reduz.mjs" pr/.next/prerender-manifest.json "$RUNNER_TEMP/saida-build/prerender-manifest.json"
+          cd "$RUNNER_TEMP/saida-build"
+          wc -c prerender-manifest.json
+          sha256sum prerender-manifest.json
+      - name: Enviar o artefato reduzido do build
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: saida-build
+          path: ${{ runner.temp }}/saida-build/
+          if-no-files-found: error
+          retention-days: 1
+
   estaticas:
     name: V3.1 metodos 1 e 2, V3.2.a e V3.3 estatica
+    needs: [deteccao, build]
+    if: ${{ !cancelled() && needs.deteccao.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -81,29 +214,69 @@ jobs:
           fi
           mkdir confiavel
           git -C pr archive "$base" ci/verificacoes | tar -x -C confiavel
-      - name: Detectar aplicativo Next no PR (pasta src/app)
-        id: app
+      - name: Conferir a deteccao e o resultado do build
+        shell: bash
+        env:
+          APP: ${{ needs.deteccao.outputs.app }}
+          BUILD: ${{ needs.build.result }}
+        run: |
+          set -euo pipefail
+          case "$APP" in
+            sim)
+              if [ "$BUILD" != 'success' ]; then
+                echo 'FALHA: build com falha ou ausente. Com src/app, o V3 so roda com o artefato do build.'
+                exit 1
+              fi
+              echo 'Aplicativo em src/app e build com sucesso: o V3 le so o artefato reduzido.' ;;
+            nao) echo 'Sem src/app: sem build e sem artefato; V3 sem --build.' ;;
+            *) echo 'FALHA: saida da deteccao fora do formato.'; exit 1 ;;
+          esac
+      - name: Baixar o artefato reduzido do build
+        if: ${{ needs.deteccao.outputs.app == 'sim' }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: saida-build
+          path: ${{ runner.temp }}/artefato-build
+      - name: Validar o artefato do build como entrada nao confiavel
+        if: ${{ needs.deteccao.outputs.app == 'sim' }}
         shell: bash
         run: |
-          if [ -d pr/src/app ]; then
-            echo "existe=sim" >> "$GITHUB_OUTPUT"
-            echo "Aplicativo Next em src/app: build desta versao e V3 com --build."
-          else
-            echo "existe=nao" >> "$GITHUB_OUTPUT"
-            echo "Sem src/app: build pulado; V3 segue como antes (metodo 2 pendente)."
+          set -euo pipefail
+          if [ -e pr/.next ] || [ -L pr/.next ]; then
+            echo 'FALHA: a arvore do PR versiona .next; o manifesto so vale do job de build.'
+            exit 1
           fi
-      - name: Build do aplicativo, so quando existe src/app
-        if: ${{ steps.app.outputs.existe == 'sim' }}
+          cd "$RUNNER_TEMP/artefato-build"
+          achado="$(find . -mindepth 1 -printf '%P\n' | LC_ALL=C sort)"
+          if [ "$achado" != 'prerender-manifest.json' ]; then echo 'FALHA: artefato do build com nomes diferentes do esperado.'; exit 1; fi
+          f=prerender-manifest.json
+          if [ -L "$f" ] || [ ! -f "$f" ]; then echo 'FALHA: artefato do build nao e arquivo comum.'; exit 1; fi
+          t="$(stat -c %s "$f")"
+          if [ "$t" -gt 262144 ]; then echo "FALHA: artefato do build com $t bytes, acima de 256 KiB."; exit 1; fi
+          cat > "$RUNNER_TEMP/valida-build.mjs" <<'JS'
+          import { readFileSync } from "node:fs";
+          let j;
+          try { j = JSON.parse(readFileSync(process.argv[2], "utf8")); } catch {
+            console.log("FALHA: artefato do build nao e JSON valido.");
+            process.exit(1);
+          }
+          const objeto = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+          if (!objeto(j) || Object.keys(j).sort().join(",") !== "dynamicRoutes,routes" || !objeto(j.routes) || !objeto(j.dynamicRoutes)) {
+            console.log("FALHA: artefato do build fora da forma esperada: so routes e dynamicRoutes, cada uma um objeto.");
+            process.exit(1);
+          }
+          console.log(`Artefato do build: ${Object.keys(j.routes).length} em routes, ${Object.keys(j.dynamicRoutes).length} em dynamicRoutes.`);
+          JS
+          node "$RUNNER_TEMP/valida-build.mjs" "$f"
+          sha256sum "$f"
+          echo 'Artefato do build validado.'
+      - name: Estaticas com verificador e referencias da main (metodo 2 com o artefato do build quando houver src/app)
         shell: bash
-        working-directory: pr
-        run: |
-          npm ci --ignore-scripts
-          ./node_modules/.bin/next build
-      - name: Estaticas com verificador e referencias da main (metodo 2 com build quando houver src/app)
-        shell: bash
+        env:
+          APP: ${{ needs.deteccao.outputs.app }}
         run: |
           build=()
-          if [ '${{ steps.app.outputs.existe }}' = 'sim' ]; then build=(--build pr/.next); fi
+          if [ "$APP" = 'sim' ]; then build=(--build "$RUNNER_TEMP/artefato-build"); fi
           node confiavel/ci/verificacoes/v3-estaticas.mjs --repo pr \
             --base '${{ github.event.pull_request.base.sha }}' \
             --head '${{ github.event.pull_request.head.sha }}' \
