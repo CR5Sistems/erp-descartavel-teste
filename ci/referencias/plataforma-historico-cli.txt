@@ -1,0 +1,6 @@
+# Historico de migracoes da CLI 3.5.0 (I7), separado do inventario da D-2 por lista fixa.
+# Um item por linha: tipo (esquema ou tabela), uma barra vertical e o nome exato, qualificado na tabela.
+# Sem prefixo e sem esquema inteiro: outro objeto no mesmo esquema e sobra em G.11.
+# Dono e ACL depois da primeira migracao nao sao comparados aqui: a Dalva (B1) confere no PR 6.
+esquema|supabase_migrations
+tabela|supabase_migrations.schema_migrations
