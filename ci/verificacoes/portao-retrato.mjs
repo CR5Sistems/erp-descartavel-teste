@@ -1,4 +1,4 @@
-// BC-4 (PR 3; comparacao do inventario no PR 5B): portao do banco local. Compara o retrato do
+// BC-4 (PR 3; inventario no PR 5B; G.7 (b) no PR protegido 1): portao do banco local. Compara o retrato do
 // banco do PR com o retrato de referencia da CLI, com o calendario de vigencia, com o inventario
 // esperado da D-2 (INV.X1) e com a lista do historico da CLI (I7), todos do commit base da main.
 // Sem rede e sem banco: le so texto. O relatorio traz regra, linha da matriz e nome do
@@ -40,6 +40,11 @@ const OBJETOS_PADRAO = new Set(["r", "S", "f", "T", "n", "L"]);
 const COMANDOS = new Set(["ALL", "SELECT", "INSERT", "UPDATE", "DELETE"]);
 // Padrao de fabrica do Postgres sem linha global: EXECUTE em funcao e USAGE em tipo para PUBLIC.
 const FABRICA = { f: "EXECUTE", T: "USAGE" };
+// G.7 (b) (105d, item 1; 106, D2.1 e D2.2): excecao nominal no B3. So o supabase_admin, e so com a
+// linha identica a do retrato de referencia, sai da conta do superusuario; se for dono, tiver CREATE
+// ou herdar de quem cria, segue no B3, e qualquer outro superusuario tambem. Funcao inesperada dele
+// no ERP segue sobra em G.11. Risco no 106, D2.4: o padrao de fabrica dele nao e verificado antes.
+const EXCECAO_B3 = "supabase_admin";
 
 export function lerTitulo(titulo) {
   const m = TITULO.exec(titulo ?? "");
@@ -433,10 +438,19 @@ function compararPadrao(e, ix, achados, explicados) {
   compararConcessoes(objeto, e, acl, achados, "G.7/G.11 sobra");
 }
 
+// G.7 (b): linha do supabase_admin no retrato de referencia, se ele for superusuario nela; senao null.
+function linhaExcecao(referencia) {
+  for (const l of referencia) {
+    const p = l.split("|");
+    if (p[0] === "papel" && p[1] === EXCECAO_B3 && (camposDe(p.slice(2)) ?? {}).super === "true") return l;
+  }
+  return null;
+}
+
 // B3 (97): papeis que de fato criam objetos no esquema, lidos do catalogo, sem lista fixa: o dono,
 // quem tem CREATE, quem herda de um deles e o superusuario. Quem so assume outro papel cria como
-// esse papel, que ja esta na lista.
-function criadores(esquema, ix) {
+// esse papel, que ja esta na lista. G.7 (b): o superusuario com a linha da excecao fica fora.
+function criadores(esquema, ix, excecao) {
   const quem = new Set();
   const linha = ix.esquemas.get(esquema);
   const f = linha === undefined ? null : camposDe(linha.split("|").slice(2));
@@ -457,7 +471,7 @@ function criadores(esquema, ix) {
       }
     }
   }
-  for (const [papel, l] of ix.papeis) if ((camposDe(l.split("|").slice(2)) ?? {}).super === "true") quem.add(papel);
+  for (const [papel, l] of ix.papeis) if (l !== excecao && (camposDe(l.split("|").slice(2)) ?? {}).super === "true") quem.add(papel);
   return quem;
 }
 
@@ -465,10 +479,10 @@ function criadores(esquema, ix) {
 // explicita. Sem linha global vale o de fabrica; com ela, a linha global e a do esquema somadas
 // nao concedem nada alem do titular. O criador com item padrao no inventario ja foi comparado.
 // O esquema public segue como plataforma: retrato de referencia e base sem alteracao.
-function compararCriadores(esperado, ix, achados, informes) {
+function compararCriadores(esperado, ix, achados, informes, excecao) {
   const esquemas = [...esperado.values()].filter((e) => e.tipo === "esquema").map((e) => e.identidade.nome).sort();
   for (const s of esquemas) {
-    const quem = criadores(s, ix);
+    const quem = criadores(s, ix, excecao);
     if (quem.delete("PUBLIC")) achados.push({ regra: "G.7 (B3)", motivo: `CREATE a PUBLIC em ${s}: todo papel cria nele, padrao efetivo nao avaliavel` });
     const lista = [...quem].sort();
     informes.push(`G.7 (B3): papeis que criam em ${s}, lidos do catalogo: ${lista.join(",") || "nenhum"}`);
@@ -500,8 +514,8 @@ function compararCriadores(esperado, ix, achados, informes) {
 
 // INV.X1: compara falta, sobra e divergencia das linhas vigentes, sem derivar o esperado do
 // catalogo observado. Todo item novo depois das migracoes precisa de item esperado vigente ou
-// da lista do historico da CLI; o resto e sobra em G.11.
-export function compararInventario({ numero, registros, vigencia, antes, depois, historico }) {
+// da lista do historico da CLI; o resto e sobra em G.11. Sem retrato de referencia, nao ha excecao.
+export function compararInventario({ numero, registros, vigencia, antes, depois, historico, referencia = new Set() }) {
   const achados = [];
   const informes = [];
   const ids = [...vigencia].filter(([id, pr]) => !id.startsWith("G.") && pr <= numero).map(([id]) => id).sort();
@@ -519,7 +533,7 @@ export function compararInventario({ numero, registros, vigencia, antes, depois,
     if (e.tipo === "esquema") compararEsquema(e, ix, achados, explicados);
     if (e.tipo === "padrao") compararPadrao(e, ix, achados, explicados);
   }
-  compararCriadores(esperado, ix, achados, informes);
+  compararCriadores(esperado, ix, achados, informes, linhaExcecao(referencia));
   for (const [k, quais] of ausentes) {
     const p = k.split("|");
     const existe = p[0] === "papel" ? ix.papeis.has(p[1]) : p[0] === "esquema" ? ix.esquemas.has(p[1]) : ix.padroes.has(p.slice(1).join("|"));
@@ -557,7 +571,7 @@ export function avaliar({ numero, vigencia, referencia, config, antes, depois, i
     for (const l of novos) achados.push({ regra: "G.11 sobra", motivo: `objeto ou concessao sem linha vigente no PR ${numero}: ${l}` });
     informes.push(`inventario: ${inventario.size} registros validados; nenhum vigente no PR ${numero}`);
   } else {
-    const r = compararInventario({ numero, registros: inventario, vigencia, antes, depois, historico });
+    const r = compararInventario({ numero, registros: inventario, vigencia, antes, depois, historico, referencia });
     achados.push(...r.achados);
     informes.push(...r.informes);
   }
@@ -565,6 +579,11 @@ export function avaliar({ numero, vigencia, referencia, config, antes, depois, i
     if (id.startsWith("G.") && pr <= numero) informes.push(`${id}: vigente desde o PR ${pr}, avaliada acima pelo que existe no banco`);
     if (!id.startsWith("G.") && pr > numero) informes.push(`${id}: nao vigente, prevista no PR ${pr}`);
   }
+  // G.7 (b), 106, D2.2: aviso em cada execucao, com ou sem registro vigente. Nao dispensa nada.
+  const excecao = linhaExcecao(referencia);
+  informes.push(excecao === null
+    ? `G.7 (b): ${EXCECAO_B3} nao e superusuario no retrato de referencia; excecao nao aplicada, todo superusuario conta no B3`
+    : `G.7 (b): ${EXCECAO_B3} do retrato de referencia (${excecao}) nao contado no B3 como superusuario. Risco (106, D2.4): o retrato nao captura USAGE de fabrica a PUBLIC em tipos e dominios criados por ele; em funcoes criadas por ele, o EXECUTE de fabrica deixa de ser verificado antes, e o G.11 acusa a funcao inesperada depois da criacao. Isso nao demonstra exposicao pela API. Este aviso nao dispensa as outras verificacoes`);
   informes.push("G.4: exposicao pela API nao observada neste job (so o banco sobe); configuracao comparada como plataforma");
   return { achados, informes, novos: novos.length };
 }
