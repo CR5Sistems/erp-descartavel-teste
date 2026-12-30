@@ -158,12 +158,45 @@ confere("I4: concessao repetida por concedentes distintos, com opcao de conceder
 confere("I4: concessao repetida por concedentes distintos, mesma opcao", caso6({ erp: NOVOS6.erp.replace("}", ",erp_operador=U/postgres}") }), "falha");
 
 // B3: padrao efetivo de todo papel que cria em erp e erp_interno, lido mesmo sem linha explicita.
+// G.7 (b): o supabase_admin com a linha da referencia sai da conta do superusuario; os casos de
+// superusuario do 5B passam a usar outro superusuario, que segue no B3 (106, D2.1).
 const SUPER = "papel|supabase_admin|login=true|super=true|bypass=true|herda=true|criadb=true|criapapel=true|replica=true|limite=-1";
-const GLOBAL_SUPER = ["padrao|supabase_admin|*|f|{supabase_admin=X/supabase_admin}", "padrao|supabase_admin|*|T|{supabase_admin=U/supabase_admin}"];
-confere("B3: superusuario sem linha global cria em erp e erp_interno", regras(avaliar6([...ANTES6, SUPER])), "G.7 (B3)");
-confere("B3: superusuario sem linha global, um achado por esquema e tipo", avaliar6([...ANTES6, SUPER]).achados.length, 4);
-confere("B3: superusuario com linha global so do titular", sit(avaliar6([...ANTES6, SUPER, ...GLOBAL_SUPER])), "passa");
-confere("B3: superusuario com EXECUTE a PUBLIC na linha global", regras(avaliar6([...ANTES6, SUPER, GLOBAL_SUPER[0].replace("{", "{=X/supabase_admin,"), GLOBAL_SUPER[1]])), "G.7 (B3)");
+const OUTRO = SUPER.replace("|supabase_admin|", "|outro_super|");
+const GLOBAL_OUTRO = ["padrao|outro_super|*|f|{outro_super=X/outro_super}", "padrao|outro_super|*|T|{outro_super=U/outro_super}"];
+confere("B3: outro superusuario sem linha global cria em erp e erp_interno", regras(avaliar6([...ANTES6, OUTRO])), "G.7 (B3)");
+confere("B3: outro superusuario sem linha global, um achado por esquema e tipo", avaliar6([...ANTES6, OUTRO]).achados.length, 4);
+confere("B3: outro superusuario com linha global so do titular", sit(avaliar6([...ANTES6, OUTRO, ...GLOBAL_OUTRO])), "passa");
+confere("B3: outro superusuario com EXECUTE a PUBLIC na linha global", regras(avaliar6([...ANTES6, OUTRO, GLOBAL_OUTRO[0].replace("{", "{=X/outro_super,"), GLOBAL_OUTRO[1]])), "G.7 (B3)");
+
+// G.7 (b) (105d, item 1; 106, D2.1 e D2.2): excecao nominal, aviso INFO em cada execucao, e o que
+// segue no B3 e em G.11.
+const info = (r) => r.informes.filter((i) => i.startsWith("G.7 (b): ")).map((i) => (i.includes(" nao contado no B3 ") ? "excecao" : i.includes(" excecao nao aplicada") ? "sem excecao" : "outro")).join(";") || "nenhum";
+const criam = (r, s) => r.informes.find((i) => i.startsWith(`G.7 (B3): papeis que criam em ${s},`)) ?? "";
+const avaliarRef = (refLinhas, antesLinhas, extra = []) => {
+  const antes = lerRetrato(antesLinhas.join("\n") + "\n", "antesR");
+  const depois = lerRetrato([...antesLinhas, ...Object.values(NOVOS6), ...extra].join("\n") + "\n", "depoisR");
+  const refR = lerRetrato(refLinhas.join("\n") + "\n", "refR");
+  return avaliar({ numero: 6, vigencia: calReal, referencia: new Set([...config, ...refR]), config, antes, depois, inventario: invReal, historico: histReal });
+};
+const antesS = lerRetrato([...ANTES6, SUPER].join("\n") + "\n", "antesS");
+const pr5S = avaliar({ numero: 5, vigencia: calReal, referencia: new Set([...config, ...antesS]), config, antes: antesS, depois: antesS, inventario: invReal, historico: histReal });
+confere("G.7 (b): supabase_admin da referencia, sem linha global, nao conta no B3", regras(avaliar6([...ANTES6, SUPER])), "nenhuma");
+confere("G.7 (b): supabase_admin fora da lista de quem cria em erp", criam(avaliar6([...ANTES6, SUPER]), "erp").includes("supabase_admin"), false);
+confere("G.7 (b): aviso INFO da excecao no PR 6", info(avaliar6([...ANTES6, SUPER])), "excecao");
+confere("G.7 (b): aviso INFO da excecao no PR 5, sem registro vigente", `${sit(pr5S)} ${info(pr5S)}`, "passa excecao");
+confere("G.7 (b): referencia sem supabase_admin superusuario, aviso sem excecao", info(ava6(5, antes6)), "sem excecao");
+confere("G.7 (b): supabase_admin com linha diferente da referencia segue no B3", regras(avaliarRef([...ANTES6, SUPER], [...ANTES6, SUPER.replace("limite=-1", "limite=5")])), "G.4/G.7/G.11 plataforma;G.7 (B3)");
+confere("G.7 (b): supabase_admin com CREATE em erp segue no B3", regras(avaliar6([...ANTES6, SUPER], { erp: NOVOS6.erp.replace("}", ",supabase_admin=C/erp_dono}") })), "G.11 sobra;G.7 (B3)");
+confere("G.7 (b): supabase_admin que herda de erp_dono segue no B3", regras(avaliar6([...ANTES6, SUPER], {}, { extra: ["membro|erp_dono|supabase_admin|concedente=postgres|admin=false|herda=true|set=false"] })), "G.11 sobra;G.7 (B3)");
+confere("G.7 (b): funcao inesperada do supabase_admin em erp segue sobra G.11", regras(avaliar6([...ANTES6, SUPER], {}, { extra: ["funcao|erp|f_sa()|dono=supabase_admin|definidor=false|config=|acl={=X/supabase_admin,supabase_admin=X/supabase_admin}"] })), "G.11 sobra");
+confere("G.7 (b): outro superusuario ao lado do supabase_admin segue no B3", regras(avaliar6([...ANTES6, SUPER, OUTRO])), "G.7 (B3)");
+confere("G.7 (b): so o outro superusuario na lista de quem cria em erp", criam(avaliar6([...ANTES6, SUPER, OUTRO]), "erp").includes("outro_super") && !criam(avaliar6([...ANTES6, SUPER, OUTRO]), "erp").includes("supabase_admin"), true);
+
+// D1.1 a D1.3 (105b; 106): super=false em L0.3.a, L0.4.a e L0.5.a; super=true acusa o proprio
+// registro, sem depender so de G.7 ou G.11 (com super=null, so o G.7 (B3) acusaria).
+for (const [chave, id] of [["consulta", "L0.3.a"], ["operador", "L0.4.a"], ["suporte", "L0.5.a"]]) {
+  confere(`${id}: erp_${chave} com super=true acusa ${id}`, regras6({ [chave]: NOVOS6[chave].replace("super=false", "super=true") }), `G.7 (B3);${id}`);
+}
 confere("B3: papel que herda de erp_dono, sem linha global", regras6({}, { extra: ["membro|erp_dono|postgres|concedente=supabase_admin|admin=false|herda=true|set=false"] }), "G.11 sobra;G.7 (B3)");
 confere("B3: papel que so assume erp_dono cria como erp_dono", regras6({}, { extra: ["membro|erp_dono|postgres|concedente=supabase_admin|admin=false|herda=false|set=true"] }), "G.11 sobra");
 confere("B3: papel com CREATE em erp_interno, sem linha global", regras6({ interno: NOVOS6.interno.replace("erp_consulta=U/", "erp_consulta=UC/") }), "G.11 sobra;G.7 (B3)");
