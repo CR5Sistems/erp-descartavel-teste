@@ -45,6 +45,13 @@ const FABRICA = { f: "EXECUTE", T: "USAGE" };
 // ou herdar de quem cria, segue no B3, e qualquer outro superusuario tambem. Funcao inesperada dele
 // no ERP segue sobra em G.11. Risco no 106, D2.4: o padrao de fabrica dele nao e verificado antes.
 const EXCECAO_B3 = "supabase_admin";
+// A4 (a), 110c: somente o item papel postgres em L0.9 compara o concedente dos vinculos.
+const A4 = { id: "L0.9", papel: "postgres" };
+const CHAVES_VINCULO = ["admin", "herda", "set"];
+
+function chaveVinculo(grupo, concedente) {
+  return concedente === undefined ? grupo : `${grupo}|${concedente}`;
+}
 
 export function lerTitulo(titulo) {
   const m = TITULO.exec(titulo ?? "");
@@ -120,28 +127,31 @@ function validarConcessoes(v, onde) {
 }
 
 // I1: so "limite" aceita a faixa {"minimo": n}; em qualquer outro atributo, formato invalido.
-function validarPapel(a, onde) {
+function validarPapel(a, onde, a4) {
   for (const k of BOOLEANOS) booleano(a[k], `${onde}, ${k}`, true);
   const l = a.limite;
   if (l !== null && !(Number.isInteger(l) && l >= -1)) {
     exatas(l, ["minimo"], `${onde}, limite`);
     if (!Number.isInteger(l.minimo) || l.minimo < 0) throw new Error(`${onde}: limite.minimo fora do formato (I1)`);
   }
+  if (a4 && (!Array.isArray(a.membro_de) || a.membro_de.length === 0)) throw new Error(`${onde}: A4 exige membro_de nao vazio`);
   if (a.membro_de === null) return;
   if (!Array.isArray(a.membro_de)) throw new Error(`${onde}: membro_de fora de lista`);
   const vistos = new Set();
   for (const m of a.membro_de) {
-    exatas(m, ["grupo", "admin", "herda", "set"], `${onde}, membro_de`);
+    exatas(m, ["grupo", ...CHAVES_VINCULO, ...(a4 ? ["concedente"] : [])], `${onde}, membro_de`);
     nome(m.grupo, `${onde}, membro_de`);
-    for (const k of ["admin", "herda", "set"]) booleano(m[k], `${onde}, membro_de.${k}`, false);
-    if (vistos.has(m.grupo)) throw new Error(`${onde}: membro_de repetido ${m.grupo}`);
-    vistos.add(m.grupo);
+    if (a4) nome(m.concedente, `${onde}, membro_de.concedente`);
+    for (const k of CHAVES_VINCULO) booleano(m[k], `${onde}, membro_de.${k}`, false);
+    const k = chaveVinculo(m.grupo, a4 ? m.concedente : undefined);
+    if (vistos.has(k)) throw new Error(`${onde}: membro_de repetido ${k}`);
+    vistos.add(k);
   }
 }
 
 // Atributos por tipo, tambem dos registros ainda nao vigentes. null e "nao fixado neste registro".
-function validarAtributos(t, a, onde) {
-  if (t === "papel") return validarPapel(a, onde);
+function validarAtributos(t, a, onde, a4) {
+  if (t === "papel") return validarPapel(a, onde, a4);
   if (t === "padrao") return validarConcessoes(a.concessoes, onde);
   if (t === "politica") {
     if (a.modo !== null && a.modo !== "PERMISSIVE" && a.modo !== "RESTRICTIVE") throw new Error(`${onde}: modo fora do formato`);
@@ -172,11 +182,14 @@ function chaveItem(it) {
   return `${it.tipo}|${CHAVES[it.tipo][0].map((k) => it.identidade[k]).join("|")}`;
 }
 
-function validarItem(it, onde) {
+function validarItem(it, onde, a4) {
   exatas(it, ["tipo", "identidade", "presenca", "atributos"], onde);
   const chaves = CHAVES[it.tipo];
   if (!chaves) throw new Error(`${onde}: tipo ${String(it.tipo)} fora da lista fechada (I2)`);
   exatas(it.identidade, chaves[0], `${onde}, identidade`);
+  if (a4 && (it.tipo !== "papel" || it.identidade.nome !== A4.papel || it.presenca !== "presente")) {
+    throw new Error(`${onde}: ${A4.id} exige o item papel ${A4.papel} presente`);
+  }
   for (const k of chaves[0]) {
     const v = it.identidade[k];
     if (it.tipo === "padrao" && k === "tipo_objeto") {
@@ -191,7 +204,7 @@ function validarItem(it, onde) {
     exatas(it.atributos, [], `${onde}, atributos de item ausente`);
   } else if (it.presenca === "presente") {
     exatas(it.atributos, chaves[1], `${onde}, atributos`);
-    validarAtributos(it.tipo, it.atributos, onde);
+    validarAtributos(it.tipo, it.atributos, onde, a4);
   } else {
     throw new Error(`${onde}: presenca fora de "presente" ou "ausente"`);
   }
@@ -218,9 +231,11 @@ export function lerInventario(texto, vigencia) {
     if (!vigencia.has(r.id)) throw new Error(`${onde}: ${r.id} fora do calendario (I10)`);
     if (registros.has(r.id)) throw new Error(`${onde}: ${r.id} repetido`);
     if (!Array.isArray(r.itens) || r.itens.length === 0) throw new Error(`${onde}: itens vazios ou fora de lista`);
+    const a4 = r.id === A4.id;
+    if (a4 && r.itens.length !== 1) throw new Error(`${onde}: ${A4.id} exige um unico item`);
     const vistos = new Set();
     r.itens.forEach((it, j) => {
-      const k = validarItem(it, `${onde}, item ${j + 1}`);
+      const k = validarItem(it, `${onde}, item ${j + 1}`, a4);
       if (vistos.has(k)) throw new Error(`${onde}: item repetido ${k}`);
       vistos.add(k);
     });
@@ -320,11 +335,14 @@ function montar(registros, ids) {
             e.concessoes.set(ck, { ...c, ids: [...(ant?.ids ?? []), id] });
           }
         } else if (a === "membro_de") {
+          const a4 = id === A4.id && k === `papel|${A4.papel}`;
+          if (v !== null && e.fechados.some((ant) => (ant === A4.id) !== a4)) throw new Error(`inventario: listas de vinculos A4 e I3 misturadas em ${k}`);
           if (v !== null) e.fechados.push(id);
           for (const m of v ?? []) {
-            const ant = e.membros.get(m.grupo);
-            if (ant && (ant.admin !== m.admin || ant.herda !== m.herda || ant.set !== m.set)) throw new Error(`inventario: vinculo em conflito em ${k}, ${m.grupo} (${ant.ids.join(",")} e ${id})`);
-            e.membros.set(m.grupo, { ...m, ids: [...(ant?.ids ?? []), id] });
+            const mk = chaveVinculo(m.grupo, a4 ? m.concedente : undefined);
+            const ant = e.membros.get(mk);
+            if (ant && (ant.admin !== m.admin || ant.herda !== m.herda || ant.set !== m.set)) throw new Error(`inventario: vinculo em conflito em ${k}, ${mk} (${ant.ids.join(",")} e ${id})`);
+            e.membros.set(mk, { ...m, ids: [...(ant?.ids ?? []), id] });
           }
         } else if (v !== null) {
           const ant = e.atributos[a];
@@ -360,6 +378,33 @@ function compararConcessoes(objeto, e, observadas, achados, regraSobra) {
   }
 }
 
+function compararVinculosA4(e, ix, achados, explicados) {
+  const n = e.identidade.nome;
+  const membros = ix.membros.filter((x) => x.membro === n);
+  for (const m of e.membros.values()) {
+    const vinculo = `${n} membro de ${m.grupo}, concedente=${m.concedente}`;
+    const obs = membros.filter((x) => x.grupo === m.grupo && x.f.concedente === m.concedente);
+    if (obs.length === 0) achados.push({ regra: A4.id, motivo: `falta vinculo A4: ${vinculo}` });
+    if (obs.length > 1) achados.push({ regra: A4.id, motivo: `vinculo A4 repetido: ${vinculo}` });
+    for (const o of obs) {
+      if (o.linha.split("|").length !== 7 || Object.keys(o.f).length !== 4 || !CHAVES_VINCULO.every((a) => Object.hasOwn(o.f, a))) {
+        achados.push({ regra: A4.id, motivo: `formato do vinculo A4 divergente: ${vinculo}` });
+        continue;
+      }
+      explicados.add(o.linha);
+      for (const a of CHAVES_VINCULO) {
+        if (o.f[a] !== String(m[a])) achados.push({ regra: A4.id, motivo: `divergencia no vinculo A4 ${vinculo}: ${a}=${o.f[a]}, esperado ${m[a]}` });
+      }
+    }
+  }
+  // Sobras novas, mesmo no mesmo par, nao sao explicadas: tambem seguem em G.11.
+  for (const o of membros) {
+    if (ix.novos.has(o.linha) && (o.f.concedente === undefined || !e.membros.has(chaveVinculo(o.grupo, o.f.concedente)))) {
+      achados.push({ regra: A4.id, motivo: `vinculo A4 sem item esperado (sobra): ${o.linha}` });
+    }
+  }
+}
+
 function compararPapel(e, ix, achados, explicados) {
   const n = e.identidade.nome;
   const linha = ix.papeis.get(n);
@@ -375,6 +420,7 @@ function compararPapel(e, ix, achados, explicados) {
       if (!ok) achados.push({ regra: id, motivo: `divergencia no papel ${n}: ${a}=${obs ?? "ausente"}, esperado ${typeof v === "object" ? `minimo ${v.minimo}` : v}` });
     }
   }
+  if (e.fechados.includes(A4.id)) return compararVinculosA4(e, ix, achados, explicados);
   // I3 e 97, A2: vinculo identificado por membro e grupo, com admin, herda e set comparados; o
   // concedente fica fora, e o mesmo vinculo concedido mais de uma vez nao se funde.
   for (const [g, m] of e.membros) {

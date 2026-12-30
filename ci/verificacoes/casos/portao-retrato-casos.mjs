@@ -78,7 +78,7 @@ const ref = (n) => readFileSync(fileURLToPath(new URL(`../../referencias/${n}`, 
 const calReal = lerCalendario(ref("calendario-vigencia.txt"));
 const invReal = lerInventario(ref("inventario-esperado-d2.jsonl"), calReal);
 const histReal = lerHistorico(ref("plataforma-historico-cli.txt"));
-confere("inventario da main: registros", [...invReal.keys()].join(","), "L0.1.a,L0.2.a,L0.3.a,L0.4.a,L0.5.a,L0.6,L0.7,L0.8");
+confere("inventario da main: registros", [...invReal.keys()].join(","), "L0.1.a,L0.2.a,L0.3.a,L0.4.a,L0.5.a,L0.6,L0.7,L0.8,L0.9");
 confere("historico da CLI: itens", [...histReal].sort().join(","), "esquema|supabase_migrations,tabela|supabase_migrations.schema_migrations");
 
 const P = (nome, login, limite, herda = "true", bypass = "false") => `papel|${nome}|login=${login}|super=false|bypass=${bypass}|herda=${herda}|criadb=false|criapapel=false|replica=false|limite=${limite}`;
@@ -97,6 +97,13 @@ const NOVOS6 = {
   suporte: P("erp_suporte", "false", "0"),
   vop: "membro|erp_operador|authenticator|concedente=postgres|admin=false|herda=false|set=true",
   vsu: "membro|erp_suporte|authenticator|concedente=postgres|admin=false|herda=false|set=true",
+  admDono: "membro|erp_dono|postgres|concedente=supabase_admin|admin=true|herda=false|set=false",
+  setDono: "membro|erp_dono|postgres|concedente=postgres|admin=false|herda=false|set=true",
+  admFuncoes: "membro|erp_funcoes|postgres|concedente=supabase_admin|admin=true|herda=false|set=false",
+  setFuncoes: "membro|erp_funcoes|postgres|concedente=postgres|admin=false|herda=false|set=true",
+  admConsulta: "membro|erp_consulta|postgres|concedente=supabase_admin|admin=true|herda=false|set=false",
+  admOperador: "membro|erp_operador|postgres|concedente=supabase_admin|admin=true|herda=false|set=false",
+  admSuporte: "membro|erp_suporte|postgres|concedente=supabase_admin|admin=true|herda=false|set=false",
   erp: "esquema|erp|dono=erp_dono|acl={erp_dono=UC/erp_dono,erp_funcoes=UC/erp_dono,erp_operador=U/erp_dono,erp_suporte=U/erp_dono}",
   interno: "esquema|erp_interno|dono=erp_dono|acl={erp_dono=UC/erp_dono,erp_funcoes=UC/erp_dono,erp_consulta=U/erp_dono,erp_suporte=U/erp_dono}",
   donoF: "padrao|erp_dono|*|f|{erp_dono=X/erp_dono}",
@@ -121,9 +128,29 @@ const ava6 = (numero, depois, inv = invReal) => avaliar({ numero, vigencia: calR
 confere("PR 6 conforme o inventario, com historico da CLI", caso6(), "passa");
 confere("PR 6 conforme o inventario, sem historico da CLI", caso6({ hEsq: null, hTab: null }), "passa");
 confere("PR 6 sem o registro L0.6 no inventario", caso6({}, { inv: new Map([...invReal].filter(([k]) => k !== "L0.6")) }), "falha");
-for (const quem of ["postgres", "supabase_admin"]) {
-  confere(`A4 fora do 5B: vinculo automatico de ${quem} em erp_dono e sobra G.11`, regras6({}, { extra: [`membro|erp_dono|${quem}|concedente=supabase_admin|admin=true|herda=false|set=false`] }), "G.11 sobra");
+confere("A4: sete vinculos exatos do postgres passam no PR 6", regras6(), "nenhuma");
+confere("A4: L0.9 vigente so no PR 6", calReal.get("L0.9"), 6);
+confere("A4: PR 5D sem migracao nao exige L0.9", sit(ava6(lerTitulo("PR 5D: x").numero, antes6)), "passa");
+confere("A4: vinculo antecipado no PR 5D continua sobra G.11", regras(ava6(5, new Set([...antes6, NOVOS6.admDono]))), "G.11 sobra");
+confere("A4: no PR 6, vinculo automatico do supabase_admin como membro ainda e sobra G.11", regras6({}, { extra: [NOVOS6.admDono.replace("|postgres|", "|supabase_admin|")] }), "G.11 sobra");
+confere("A4: falta o registro L0.9 no PR 6", avaliar6(ANTES6, {}, { inv: new Map([...invReal].filter(([k]) => k !== "L0.9")) }).achados.some(({ regra, motivo }) => regra === "L0.9" && motivo.includes("sem registro")), true);
+for (const k of ["admDono", "setDono", "admFuncoes", "setFuncoes", "admConsulta", "admOperador", "admSuporte"]) {
+  confere(`A4: falta ${k} acusa L0.9`, regras6({ [k]: null }), "L0.9");
 }
+confere("A4: postgres fora do retrato acusa L0.9", regras(avaliar6(ANTES6.filter((l) => !l.startsWith("papel|postgres|")))), "L0.9");
+confere("A4: vinculo novo do postgres fora dos cinco grupos e sobra", regras6({}, { extra: [NOVOS6.admDono.replace("|erp_dono|", "|erp_outro|")] }), "G.11 sobra;L0.9");
+confere("A4: terceira linha em erp_dono e sobra", regras6({}, { extra: [NOVOS6.setDono.replace("concedente=postgres", "concedente=outro")] }), "G.11 sobra;L0.9");
+confere("A4: outro concedente na linha administrativa fecha em falta e sobra", regras6({ admDono: NOVOS6.admDono.replace("concedente=supabase_admin", "concedente=outro") }), "G.11 sobra;L0.9");
+confere("A4: falta concedente na linha observada fecha em falta e sobra", regras6({ admDono: NOVOS6.admDono.replace("concedente=supabase_admin|", "") }), "G.11 sobra;L0.9");
+confere("A4: mesma chave de vinculo com duas linhas e recusada", avaliar6(ANTES6, {}, { extra: [NOVOS6.setDono.replace("set=true", "set=false")] }).achados.some(({ regra, motivo }) => regra === "L0.9" && motivo.includes("repetido")), true);
+confere("A4: campo observado repetido nao vira linha valida", regras6({ setDono: NOVOS6.setDono + "|herda=false" }), "G.11 sobra;L0.9");
+confere("A4: admin divergente acusa L0.9", regras6({ admDono: NOVOS6.admDono.replace("admin=true", "admin=false") }), "L0.9");
+confere("A4: set divergente acusa L0.9", regras6({ setDono: NOVOS6.setDono.replace("set=true", "set=false") }), "L0.9");
+const herdaAssuncao = { setDono: NOVOS6.setDono.replace("herda=false", "herda=true") };
+confere("A4: segunda linha de erp_dono com herda=true falha em L0.9 e no B3", regras6(herdaAssuncao), "G.7 (B3);L0.9");
+confere("A4: L0.9 aponta herda=true na linha de assuncao de postgres", avaliar6(ANTES6, herdaAssuncao).achados.some(({ regra, motivo }) => regra === "L0.9" && motivo.includes("concedente=postgres: herda=true, esperado false")), true);
+confere("A4: segunda linha de erp_funcoes com herda=true falha em L0.9 e no B3", regras6({ setFuncoes: NOVOS6.setFuncoes.replace("herda=false", "herda=true") }), "G.7 (B3);L0.9");
+confere("A4: vinculo preexistente de plataforma do postgres nao e sobra do PR", sit(avaliar6([...ANTES6, "membro|pg_read_all_data|postgres|concedente=supabase_admin|admin=false|herda=true|set=true"])), "passa");
 confere("I3: authenticator em erp_operador com herda=true", caso6({ vop: NOVOS6.vop.replace("herda=false", "herda=true") }), "falha");
 confere("I3: authenticator em erp_suporte com admin=true", caso6({ vsu: NOVOS6.vsu.replace("admin=false", "admin=true") }), "falha");
 confere("I3: authenticator em erp_operador com set=false", caso6({ vop: NOVOS6.vop.replace("set=true", "set=false") }), "falha");
@@ -187,6 +214,9 @@ confere("G.7 (b): aviso INFO da excecao no PR 5, sem registro vigente", `${sit(p
 confere("G.7 (b): referencia sem supabase_admin superusuario, aviso sem excecao", info(ava6(5, antes6)), "sem excecao");
 confere("G.7 (b): supabase_admin com linha diferente da referencia segue no B3", regras(avaliarRef([...ANTES6, SUPER], [...ANTES6, SUPER.replace("limite=-1", "limite=5")])), "G.4/G.7/G.11 plataforma;G.7 (B3)");
 confere("G.7 (b): supabase_admin com CREATE em erp segue no B3", regras(avaliar6([...ANTES6, SUPER], { erp: NOVOS6.erp.replace("}", ",supabase_admin=C/erp_dono}") })), "G.11 sobra;G.7 (B3)");
+// Sem CREATE na ACL para o supabase_admin: so a titularidade o leva ao B3 neste caso.
+const donoO2 = avaliar6([...ANTES6, SUPER], { erp: NOVOS6.erp.replace("dono=erp_dono", "dono=supabase_admin").replace("erp_dono=UC/erp_dono,", "") });
+confere("O2: supabase_admin dono de erp segue no B3 mesmo com a linha da referencia", donoO2.achados.some(({ regra, motivo }) => regra === "G.7 (B3)" && motivo.includes("de supabase_admin em erp, tipo")) && criam(donoO2, "erp").includes("supabase_admin"), true);
 confere("G.7 (b): supabase_admin que herda de erp_dono segue no B3", regras(avaliar6([...ANTES6, SUPER], {}, { extra: ["membro|erp_dono|supabase_admin|concedente=postgres|admin=false|herda=true|set=false"] })), "G.11 sobra;G.7 (B3)");
 confere("G.7 (b): funcao inesperada do supabase_admin em erp segue sobra G.11", regras(avaliar6([...ANTES6, SUPER], {}, { extra: ["funcao|erp|f_sa()|dono=supabase_admin|definidor=false|config=|acl={=X/supabase_admin,supabase_admin=X/supabase_admin}"] })), "G.11 sobra");
 confere("G.7 (b): outro superusuario ao lado do supabase_admin segue no B3", regras(avaliar6([...ANTES6, SUPER, OUTRO])), "G.7 (B3)");
@@ -197,8 +227,8 @@ confere("G.7 (b): so o outro superusuario na lista de quem cria em erp", criam(a
 for (const [chave, id] of [["consulta", "L0.3.a"], ["operador", "L0.4.a"], ["suporte", "L0.5.a"]]) {
   confere(`${id}: erp_${chave} com super=true acusa ${id}`, regras6({ [chave]: NOVOS6[chave].replace("super=false", "super=true") }), `G.7 (B3);${id}`);
 }
-confere("B3: papel que herda de erp_dono, sem linha global", regras6({}, { extra: ["membro|erp_dono|postgres|concedente=supabase_admin|admin=false|herda=true|set=false"] }), "G.11 sobra;G.7 (B3)");
-confere("B3: papel que so assume erp_dono cria como erp_dono", regras6({}, { extra: ["membro|erp_dono|postgres|concedente=supabase_admin|admin=false|herda=false|set=true"] }), "G.11 sobra");
+confere("B3: papel que herda de erp_dono, sem linha global", regras6({}, { extra: ["membro|erp_dono|teste_b3|concedente=supabase_admin|admin=false|herda=true|set=false"] }), "G.11 sobra;G.7 (B3)");
+confere("B3: postgres que so assume erp_dono cria como erp_dono", criam(avaliar6(ANTES6), "erp").endsWith(": erp_dono,erp_funcoes"), true);
 confere("B3: papel com CREATE em erp_interno, sem linha global", regras6({ interno: NOVOS6.interno.replace("erp_consulta=U/", "erp_consulta=UC/") }), "G.11 sobra;G.7 (B3)");
 confere("B3: CREATE a PUBLIC em erp", regras6({ erp: NOVOS6.erp.replace("{", "{=C/erp_dono,") }), "G.11 sobra;G.7 (B3)");
 
@@ -214,7 +244,7 @@ const PAPEL = (nome, mais = {}) => ({ tipo: "papel", identidade: { nome }, prese
 const ok1 = linhaInv("L0.8", [ESQ("erp")]);
 const inv = (t) => lanca(() => lerInventario(t, calReal));
 confere("inventario minimo valido", inv(ok1 + "\n"), "aceita");
-confere("inventario com id fora do calendario (I10)", inv(linhaInv("L0.9", [ESQ("erp")]) + "\n"), "recusa");
+confere("inventario com id fora do calendario (I10)", inv(linhaInv("L0.99", [ESQ("erp")]) + "\n"), "recusa");
 confere("inventario com registro G (I8)", inv(linhaInv("G.7", [ESQ("erp")]) + "\n"), "recusa");
 confere("inventario com id repetido", inv(ok1 + "\n" + ok1 + "\n"), "recusa");
 confere("inventario com linha vazia (I10)", inv(ok1 + "\n\n"), "recusa");
@@ -231,6 +261,14 @@ confere("inventario com faixa em outro atributo (I1)", inv(linhaInv("L0.3.a", [P
 confere("inventario com outro operador no limite (I1)", inv(linhaInv("L0.3.a", [PAPEL("erp_consulta", { limite: { maximo: 9 } })]) + "\n"), "recusa");
 confere("inventario com vinculo sem opcao fixada (I3)", inv(linhaInv("L0.6", [PAPEL("authenticator", { membro_de: [{ grupo: "erp_operador", admin: false, herda: false, set: null }] })]) + "\n"), "recusa");
 confere("inventario com vinculo com concedente (A2)", inv(linhaInv("L0.6", [PAPEL("authenticator", { membro_de: [{ grupo: "erp_operador", admin: false, herda: false, set: true, concedente: "postgres" }] })]) + "\n"), "recusa");
+const mA4 = { grupo: "erp_dono", concedente: "supabase_admin", admin: true, herda: false, set: false };
+const invA4 = (membro_de, papel = "postgres", id = "L0.9") => inv(linhaInv(id, [PAPEL(papel, { membro_de })]) + "\n");
+confere("A4: concedente no papel postgres fora do L0.9 e recusado", invA4([mA4], "postgres", "L0.6"), "recusa");
+confere("A4: concedente em outro papel no L0.9 e recusado", invA4([mA4], "authenticator"), "recusa");
+confere("A4: concedente ausente no esperado e recusado", invA4([{ grupo: "erp_dono", admin: true, herda: false, set: false }]), "recusa");
+confere("A4: concedente invalido no esperado e recusado", invA4([{ ...mA4, concedente: "outro|postgres" }]), "recusa");
+confere("A4: chave duplicada no esperado e recusada", invA4([mA4, { ...mA4, admin: false }]), "recusa");
+confere("A4: lista vazia no esperado e recusada", invA4([]), "recusa");
 confere("inventario com registro ainda nao vigente invalido", inv(ok1 + "\n" + linhaInv("L1.2", [{ tipo: "tabela", identidade: { nome: "t01" }, presenca: "presente", atributos: {} }]) + "\n"), "recusa");
 const TAB = { tipo: "tabela", identidade: { esquema: "erp", nome: "t01" }, presenca: "presente", atributos: { dono: "erp_dono", rls: true, forcado: true, concessoes: [] } };
 const FUN = { tipo: "funcao", identidade: { esquema: "erp", assinatura: "f_ctx()" }, presenca: "presente", atributos: { dono: "erp_funcoes", definidor: true, search_path: "", execute: [] } };
