@@ -157,6 +157,28 @@ jobs:
           ) t order by linha collate "C";
           SQL
           PGOPTIONS='-c search_path=pg_catalog' psql -X -A -t -q -v ON_ERROR_STOP=1 -f "$RUNNER_TEMP/retrato.sql" > "$RUNNER_TEMP/artefato/retrato-antes.txt"
+          # D2.3: captura independente; nao altera o formato consumido pelo portao legado.
+          cat > "$RUNNER_TEMP/retrato-tipos.sql" <<'SQL'
+          with tipos as (
+            select 'tipo|' || encode(convert_to(n.nspname::text, 'UTF8'), 'hex')
+              || '|' || encode(convert_to(t.typname::text, 'UTF8'), 'hex')
+              || '|classe=' || t.typtype::text || '|definido=' || t.typisdefined
+              || '|dono=' || encode(convert_to(pg_get_userbyid(t.typowner)::text, 'UTF8'), 'hex')
+              || '|acl=' || case when t.typacl is null then '-' else
+                encode(convert_to(array(select a::text from unnest(t.typacl) a order by a::text collate "C")::text, 'UTF8'), 'hex') end
+              as linha
+            from pg_type t join pg_namespace n on n.oid = t.typnamespace
+            left join pg_class c on c.oid = t.typrelid
+            where n.nspname !~ '^pg_' and n.nspname <> 'information_schema'
+              and (t.typrelid = 0 or c.relkind = 'c')
+              and not exists (select 1 from pg_type elem where elem.oid = t.typelem and elem.typarray = t.oid)
+          )
+          select linha from (
+            select 'tipos|v1|' || count(*) as linha from tipos
+            union all select linha from tipos
+          ) r order by linha collate "C";
+          SQL
+          PGOPTIONS='-c search_path=pg_catalog' psql -X -A -t -q -v ON_ERROR_STOP=1 -f "$RUNNER_TEMP/retrato-tipos.sql" > "$RUNNER_TEMP/artefato/tipos-antes.txt"
       - name: Copiar e aplicar as migracoes do PR
         shell: bash
         working-directory: ${{ runner.temp }}/projeto
@@ -173,10 +195,11 @@ jobs:
         run: |
           set -euo pipefail
           PGOPTIONS='-c search_path=pg_catalog' psql -X -A -t -q -v ON_ERROR_STOP=1 -f "$RUNNER_TEMP/retrato.sql" > "$RUNNER_TEMP/artefato/retrato-depois.txt"
+          PGOPTIONS='-c search_path=pg_catalog' psql -X -A -t -q -v ON_ERROR_STOP=1 -f "$RUNNER_TEMP/retrato-tipos.sql" > "$RUNNER_TEMP/artefato/tipos-depois.txt"
           mv "$RUNNER_TEMP/config-cli.txt" "$RUNNER_TEMP/artefato/config-cli.txt"
           cd "$RUNNER_TEMP/artefato"
-          wc -c config-cli.txt retrato-antes.txt retrato-depois.txt
-          sha256sum config-cli.txt retrato-antes.txt retrato-depois.txt
+          wc -c config-cli.txt retrato-antes.txt retrato-depois.txt tipos-antes.txt tipos-depois.txt
+          sha256sum config-cli.txt retrato-antes.txt retrato-depois.txt tipos-antes.txt tipos-depois.txt
       - name: Enviar o retrato como artefato
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -220,21 +243,25 @@ jobs:
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP/artefato"
-          esperado=$'config-cli.txt\nretrato-antes.txt\nretrato-depois.txt'
+          esperado=$'config-cli.txt\nretrato-antes.txt\nretrato-depois.txt\ntipos-antes.txt\ntipos-depois.txt'
           achado="$(find . -mindepth 1 -printf '%P\n' | LC_ALL=C sort)"
           if [ "$achado" != "$esperado" ]; then echo 'Artefato com nomes diferentes dos esperados.'; exit 1; fi
-          for f in config-cli.txt retrato-antes.txt retrato-depois.txt; do
+          for f in config-cli.txt retrato-antes.txt retrato-depois.txt tipos-antes.txt tipos-depois.txt; do
             if [ -L "$f" ] || [ ! -f "$f" ]; then echo "Artefato $f nao e arquivo comum."; exit 1; fi
             t="$(stat -c %s "$f")"
             if [ "$t" -gt 262144 ]; then echo "Artefato $f com $t bytes, acima de 256 KiB."; exit 1; fi
-            if LC_ALL=C grep -q -v -E '^(config|versao|papel|membro|esquema|padrao|objeto|politica|funcao|extensao|banco)\|[ -~]*$' "$f"; then
+            case "$f" in
+              tipos-*.txt) formato='^(tipo\|[ -~]+|tipos\|v1\|(0|[1-9][0-9]*))$' ;;
+              *) formato='^(config|versao|papel|membro|esquema|padrao|objeto|politica|funcao|extensao|banco)\|[ -~]*$' ;;
+            esac
+            if LC_ALL=C grep -a -q -v -E "$formato" "$f"; then
               echo "Artefato $f com linha fora do formato do retrato."; exit 1
             fi
             if grep -q -E 'eyJ[A-Za-z0-9_-]{10,}|sb_(secret|publishable)_|-----BEGIN' "$f"; then
               echo "Artefato $f com valor com cara de chave."; exit 1
             fi
           done
-          sha256sum config-cli.txt retrato-antes.txt retrato-depois.txt
+          sha256sum config-cli.txt retrato-antes.txt retrato-depois.txt tipos-antes.txt tipos-depois.txt
           echo 'Artefato validado.'
       - name: Extrair verificador, casos, calendario e retrato de referencia da main
         id: confiavel
@@ -263,11 +290,53 @@ jobs:
         run: |
           set -euo pipefail
           printf '%s' "$TITULO_PR" > "$RUNNER_TEMP/titulo.txt"
+          legado="$RUNNER_TEMP/artefato-legado"
+          mkdir -- "$legado"
+          cp -- "$RUNNER_TEMP/artefato/"{config-cli.txt,retrato-antes.txt,retrato-depois.txt} "$legado/"
           node confiavel/ci/verificacoes/portao-retrato.mjs \
-            --artefato "$RUNNER_TEMP/artefato" \
+            --artefato "$legado" \
             --titulo-arquivo "$RUNNER_TEMP/titulo.txt" \
             --calendario confiavel/ci/referencias/calendario-vigencia.txt \
             --referencia confiavel/ci/referencias/retrato-cli-3.5.0.txt
+      - name: Conferir conjunto confiavel do controle D2.3 na base
+        id: tipos_base
+        if: ${{ !cancelled() && steps.confiavel.outcome == 'success' }}
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          verificador=confiavel/ci/verificacoes/portao-tipos.mjs
+          referencia=confiavel/ci/referencias/retrato-tipos-erp-v1.txt
+          casos=confiavel/ci/verificacoes/casos/portao-tipos-casos.mjs
+          # Excecao de entrada do 6A: somente o commit exato, sem nenhum dos tres caminhos.
+          if [ "$BASE_SHA" = '3946c6354ac69f36dbb55ae38d22183a5b0e11bd' ] &&
+             [ ! -e "$verificador" ] && [ ! -L "$verificador" ] &&
+             [ ! -e "$referencia" ] && [ ! -L "$referencia" ] &&
+             [ ! -e "$casos" ] && [ ! -L "$casos" ]; then
+            echo 'D2.3: excecao de entrada na base 3946c635; retrato capturado, controle novo nao avaliado neste CI.'
+            printf '%s\n' 'modo=entrada' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          for f in "$verificador" "$referencia" "$casos"; do
+            if [ ! -f "$f" ] || [ -L "$f" ]; then
+              echo "D2.3: conjunto incompleto ou invalido na base: $f."
+              exit 1
+            fi
+          done
+          printf '%s\n' 'modo=ativo' >> "$GITHUB_OUTPUT"
+      - name: Controle D2.3 com verificador e referencia da main
+        if: ${{ !cancelled() && steps.tipos_base.outcome == 'success' && steps.tipos_base.outputs.modo == 'ativo' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          node confiavel/ci/verificacoes/portao-tipos.mjs \
+            "$RUNNER_TEMP/artefato/tipos-antes.txt" "$RUNNER_TEMP/artefato/tipos-depois.txt" \
+            confiavel/ci/referencias/retrato-tipos-erp-v1.txt
+      - name: Casos sinteticos D2.3 com o verificador da main
+        if: ${{ !cancelled() && steps.tipos_base.outcome == 'success' && steps.tipos_base.outputs.modo == 'ativo' }}
+        shell: bash
+        run: node confiavel/ci/verificacoes/casos/portao-tipos-casos.mjs
       - name: Casos sinteticos com o verificador da main
         if: ${{ !cancelled() && steps.confiavel.outcome == 'success' }}
         shell: bash
