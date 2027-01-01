@@ -78,7 +78,7 @@ const ref = (n) => readFileSync(fileURLToPath(new URL(`../../referencias/${n}`, 
 const calReal = lerCalendario(ref("calendario-vigencia.txt"));
 const invReal = lerInventario(ref("inventario-esperado-d2.jsonl"), calReal);
 const histReal = lerHistorico(ref("plataforma-historico-cli.txt"));
-confere("inventario da main: registros", [...invReal.keys()].join(","), "L0.1.a,L0.2.a,L0.3.a,L0.4.a,L0.5.a,L0.6,L0.7,L0.8,L0.9");
+confere("inventario da main: registros", [...invReal.keys()].join(","), "L0.1.a,L0.2.a,L0.3.a,L0.4.a,L0.5.a,L0.6,L0.7,L0.8,L0.9,L1.2,L1.3,L1.5,L1.6,L1.15,L1.16,L1.17");
 confere("historico da CLI: itens", [...histReal].sort().join(","), "esquema|supabase_migrations,tabela|supabase_migrations.schema_migrations");
 
 const P = (nome, login, limite, herda = "true", bypass = "false") => `papel|${nome}|login=${login}|super=false|bypass=${bypass}|herda=${herda}|criadb=false|criapapel=false|replica=false|limite=${limite}`;
@@ -281,7 +281,10 @@ confere("inventario com concessao repetida", inv(linhaInv("L0.8", [ESQ("erp", nu
 const invConflito = lerInventario(linhaInv("L0.7", [ESQ("erp", "erp_dono")]) + "\n" + linhaInv("L0.8", [ESQ("erp", "erp_funcoes")]) + "\n", calReal);
 confere("inventario com dono em conflito entre registros vigentes", lanca(() => ava6(6, antes6, invConflito)), "recusa");
 const invTabela = new Map([...invReal].map(([k, v]) => [k, k === "L0.8" ? [...v, TAB] : v]));
-confere("tipo sem comparacao nesta versao em registro vigente", caso6({}, { inv: invTabela }), "falha");
+confere("PR 6B: tabela vigente no inventario, ausente do retrato", caso6({}, { inv: invTabela }), "falha");
+const BANCO6B = { tipo: "banco", identidade: { nome: "postgres" }, presenca: "presente", atributos: { dono: null, concessoes: [] } };
+const invBanco = new Map([...invReal].map(([k, v]) => [k, k === "L0.8" ? [...v, BANCO6B] : v]));
+confere("tipo sem comparacao nesta versao em registro vigente (banco)", caso6({}, { inv: invBanco }), "falha");
 confere("acl com PUBLIC e opcao de conceder", JSON.stringify(lerAcl("{=U/a,b=X*/a}")), JSON.stringify([{ papel: "PUBLIC", acao: "USAGE", conceder: false }, { papel: "b", acao: "EXECUTE", conceder: true }]));
 confere("acl com nome entre aspas", lanca(() => lerAcl("{\"a b\"=U/a}")), "recusa");
 confere("historico com espaco no lugar da barra", lanca(() => lerHistorico("esquema supabase_migrations\n")), "recusa");
@@ -289,6 +292,85 @@ confere("historico com TAB no lugar da barra", lanca(() => lerHistorico("esquema
 confere("historico com CRLF", lanca(() => lerHistorico("esquema|supabase_migrations\r\n")), "recusa");
 confere("historico com prefixo", lanca(() => lerHistorico("esquema|supabase_*\n")), "recusa");
 confere("historico com esquema inteiro como tabela", lanca(() => lerHistorico("tabela|supabase_migrations\n")), "recusa");
+
+// PR 6B: tabela e politica no inventario (L1.2, L1.3, L1.5, L1.6, L1.15, L1.16, L1.17), avaliadas no PR 7.
+// Retratos sinteticos; nomes e papeis conforme o desenho (T01, T02, T04; P-08a e P-08b).
+const hex6b = (s) => Buffer.from(s, "utf8").toString("hex");
+const TXT6B = "(usuario_id = auth.uid())";
+const tab6b = (esq, nome, { tipo = "r", dono = "erp_dono", rls = "true", forcado = "true", acl = "" } = {}) => `objeto|${esq}|${nome}|tipo=${tipo}|dono=${dono}|rls=${rls}|forcado=${forcado}|acl=${acl}`;
+const pol6b = (esq, tabela, nome, { modo = "PERMISSIVE", cmd = "SELECT", papeis = "erp_funcoes", using = TXT6B, check = "" } = {}) => `politica|${esq}|${tabela}|${nome}|${modo}|${cmd}|${papeis}|using=${hex6b(using)}|check=${hex6b(check)}`;
+const SEL6B = "{erp_funcoes=r/erp_dono}";
+const T01_6B = tab6b("erp", "tenant");
+const T02_6B = tab6b("erp_interno", "usuario_vinculo", { acl: SEL6B });
+const T04_6B = tab6b("erp_interno", "operador_plataforma", { acl: SEL6B });
+const P08A_6B = pol6b("erp_interno", "usuario_vinculo", "p_08a");
+const P08B_6B = pol6b("erp_interno", "operador_plataforma", "p_08b");
+const RET7 = [T01_6B, T02_6B, T04_6B, P08A_6B, P08B_6B];
+const avaliar7 = (linhas, numero = 7, inv = invReal) => avaliar6(ANTES6, {}, { numero, inv, extra: linhas });
+const motivos7 = (linhas, numero = 7) => avaliar7(linhas, numero).achados.map((a) => `${a.regra}: ${a.motivo}`).join("\n");
+const falha7 = (linhas, trecho) => (sit(avaliar7(linhas)) === "falha" && motivos7(linhas).includes(trecho) ? "falha" : `sem "${trecho}": ${sit(avaliar7(linhas))}`);
+const troca7 = (de, para) => RET7.map((l) => (l === de ? para : l));
+const sem7 = (...fora) => RET7.filter((l) => !fora.includes(l));
+
+confere("PR 7: tres tabelas e duas politicas conforme o inventario", sit(avaliar7(RET7)), "passa");
+confere("PR 6 nao antecipa tabela e politica do PR 7", sit(avaliar7(RET7, 6)), "falha");
+confere("L1.16: falta T01", falha7(sem7(T01_6B), "falta tabela erp.tenant"), "falha");
+confere("L1.16: falta T02", falha7(sem7(T02_6B), "falta tabela erp_interno.usuario_vinculo"), "falha");
+confere("L1.16: falta T04", falha7(sem7(T04_6B), "falta tabela erp_interno.operador_plataforma"), "falha");
+confere("L1.16: T02 sem RLS", falha7(troca7(T02_6B, tab6b("erp_interno", "usuario_vinculo", { rls: "false", forcado: "false", acl: SEL6B })), "rls=false, esperado true"), "falha");
+confere("L1.16: T04 com RLS habilitado e nao forcado", falha7(troca7(T04_6B, tab6b("erp_interno", "operador_plataforma", { forcado: "false", acl: SEL6B })), "forcado=false, esperado true"), "falha");
+confere("L1.16: T01 sem RLS", falha7(troca7(T01_6B, tab6b("erp", "tenant", { rls: "false", forcado: "false" })), "rls=false, esperado true"), "falha");
+confere("L1.16: T02 com outro dono", falha7(troca7(T02_6B, tab6b("erp_interno", "usuario_vinculo", { dono: "erp_funcoes", acl: SEL6B })), "dono=erp_funcoes, esperado erp_dono"), "falha");
+confere("T02 como visao", falha7(troca7(T02_6B, tab6b("erp_interno", "usuario_vinculo", { tipo: "v", acl: SEL6B })), "tipo v, esperado r"), "falha");
+confere("L1.2: SELECT de erp_consulta em T02", falha7(troca7(T02_6B, tab6b("erp_interno", "usuario_vinculo", { acl: "{erp_funcoes=r/erp_dono,erp_consulta=r/erp_dono}" })), "erp_consulta"), "falha");
+confere("L1.2: SELECT de authenticated em T02", falha7(troca7(T02_6B, tab6b("erp_interno", "usuario_vinculo", { acl: "{erp_funcoes=r/erp_dono,authenticated=r/erp_dono}" })), "authenticated"), "falha");
+confere("L1.5: SELECT a anon em T04", falha7(troca7(T04_6B, tab6b("erp_interno", "operador_plataforma", { acl: "{erp_funcoes=r/erp_dono,anon=r/erp_dono}" })), "anon"), "falha");
+confere("L1.15: SELECT a PUBLIC em T04", falha7(troca7(T04_6B, tab6b("erp_interno", "operador_plataforma", { acl: "{erp_funcoes=r/erp_dono,=r/erp_dono}" })), "PUBLIC"), "falha");
+confere("L1.17: INSERT de erp_funcoes em T01", falha7(troca7(T01_6B, tab6b("erp", "tenant", { acl: "{erp_funcoes=a/erp_dono}" })), "INSERT"), "falha");
+confere("L1.3: falta SELECT de erp_funcoes em T02", falha7(troca7(T02_6B, tab6b("erp_interno", "usuario_vinculo")), "falta concessao"), "falha");
+confere("L1.6: SELECT de erp_funcoes em T04 com opcao de conceder", falha7(troca7(T04_6B, tab6b("erp_interno", "operador_plataforma", { acl: "{erp_funcoes=r*/erp_dono}" })), "opcao de conceder"), "falha");
+confere("L1.3: falta p_08a", falha7(sem7(P08A_6B), "falta politica erp_interno.usuario_vinculo.p_08a"), "falha");
+confere("L1.6: falta p_08b", falha7(sem7(P08B_6B), "falta politica erp_interno.operador_plataforma.p_08b"), "falha");
+confere("L1.6: p_08b para authenticated", falha7(troca7(P08B_6B, pol6b("erp_interno", "operador_plataforma", "p_08b", { papeis: "authenticated" })), "papeis=authenticated, esperado erp_funcoes"), "falha");
+confere("L1.3: p_08a com comando UPDATE", falha7(troca7(P08A_6B, pol6b("erp_interno", "usuario_vinculo", "p_08a", { cmd: "UPDATE" })), "comando=UPDATE, esperado SELECT"), "falha");
+confere("L1.3: p_08a restritiva", falha7(troca7(P08A_6B, pol6b("erp_interno", "usuario_vinculo", "p_08a", { modo: "RESTRICTIVE" })), "modo=RESTRICTIVE, esperado PERMISSIVE"), "falha");
+confere("L1.3: p_08a com WITH CHECK", falha7(troca7(P08A_6B, pol6b("erp_interno", "usuario_vinculo", "p_08a", { check: "true" })), "texto de WITH CHECK diferente do esperado"), "falha");
+confere("G.11: politica extra em T01", falha7([...RET7, pol6b("erp", "tenant", "p_extra")], "G.11 sobra"), "falha");
+confere("G.11: tabela extra no ERP", falha7([...RET7, tab6b("erp", "t03")], "G.11 sobra"), "falha");
+confere("L1.15: politica para anon em T01", falha7([...RET7, pol6b("erp", "tenant", "p_anon", { papeis: "anon" })], "P-10"), "falha");
+confere("L1.15: politica para PUBLIC em T01", falha7([...RET7, pol6b("erp", "tenant", "p_publica", { papeis: "public" })], "P-10"), "falha");
+confere("G.8: informe de USING nao fixado em p_08a e p_08b", String(avaliar7(RET7).informes.filter((i) => i.startsWith("G.8: texto de USING de politica")).length), "2");
+confere("relatorio sem o texto das expressoes", String(motivos7([...RET7, pol6b("erp", "tenant", "p_extra")]).includes(hex6b(TXT6B))), "false");
+confere("politica no formato anterior, sem using e check", lanca(() => lerRetrato("politica|erp|t|p|PERMISSIVE|SELECT|erp_funcoes\n", "antigo")), "recusa");
+const invUsing = new Map([...invReal].map(([k, v]) => [k, k === "L1.3" ? v.map((it) => (it.tipo === "politica" ? { ...it, atributos: { ...it.atributos, using: TXT6B } } : it)) : v]));
+confere("USING fixado no inventario e igual ao do retrato", sit(avaliar7(RET7, 7, invUsing)), "passa");
+confere("USING fixado: sem informe de texto livre para p_08a", String(avaliar7(RET7, 7, invUsing).informes.some((i) => i.includes("usuario_vinculo.p_08a"))), "false");
+confere("USING fixado e diferente no retrato", sit(avaliar7(troca7(P08A_6B, pol6b("erp_interno", "usuario_vinculo", "p_08a", { using: "true" })), 7, invUsing)), "falha");
+confere("PR 6 nao antecipa tabela e politica do PR 7: so G.11 sobra", regras(avaliar7(RET7, 6)), "G.11 sobra");
+
+// PR 6B: nenhum caminho do relatorio traz USING ou WITH CHECK, nem em hexadecimal (I5). Alteracao de politica
+// ja existente na base, sobra e falta em relacao a referencia e politica nova com expressoes, com achados e informes.
+const TXT6B_NOVO = "(usuario_id = auth.uid() and ativo)";
+const saida6b = (r) => [...r.achados.map((a) => `${a.regra}: ${a.motivo}`), ...r.informes].join("\n");
+const vaza6b = (r, ...textos) => String(["using=", "check=", hex6b(TXT6B), hex6b(TXT6B_NOVO), ...textos.map(hex6b)].some((t) => saida6b(r).includes(t)));
+const avalia6b = (antes, depois, referencia = new Set([...config, ...antes])) => avaliar({ numero: 7, vigencia: calReal, referencia, config, antes, depois, inventario: invReal, historico: histReal });
+const ret6b = (linhas) => lerRetrato(linhas.join("\n") + "\n", "ret6b");
+const P08A_NOVO = pol6b("erp_interno", "usuario_vinculo", "p_08a", { using: TXT6B_NOVO });
+const ID_P08A = "politica|erp_interno|usuario_vinculo|p_08a|PERMISSIVE|SELECT|erp_funcoes";
+const acha6b = (r, regra, inicio) => String(r.achados.some((a) => a.regra === regra && a.motivo.startsWith(inicio + ID_P08A)));
+
+const alterada = avalia6b(ret6b([...ANTES6, P08A_6B]), ret6b([...ANTES6, P08A_NOVO]));
+confere("G.11 base: politica ja existente na base alterada pelo PR", acha6b(alterada, "G.11 base", "migracao do PR alterou ou removeu item da base: "), "true");
+confere("G.11 base: relatorio da alteracao sem expressao", vaza6b(alterada), "false");
+const aMais = avalia6b(ret6b([...ANTES6, P08A_6B]), ret6b([...ANTES6, P08A_6B]), ret6b(ANTES6));
+confere("G.11 plataforma: politica a mais no retrato antes, em relacao a referencia", acha6b(aMais, "G.4/G.7/G.11 plataforma", "sobra em relacao ao retrato de referencia: "), "true");
+confere("G.11 plataforma: relatorio da sobra sem expressao", vaza6b(aMais), "false");
+const aMenos = avalia6b(ret6b(ANTES6), ret6b(ANTES6), ret6b([...ANTES6, P08A_6B]));
+confere("G.11 plataforma: politica da referencia ausente do retrato antes", acha6b(aMenos, "G.4/G.7/G.11 plataforma", "falta em relacao ao retrato de referencia: "), "true");
+confere("G.11 plataforma: relatorio da falta sem expressao", vaza6b(aMenos), "false");
+confere("relatorio inteiro sem expressao: politica nova com USING e WITH CHECK", vaza6b(avaliar7([...RET7, pol6b("erp", "tenant", "p_extra", { using: TXT6B_NOVO, check: TXT6B_NOVO })])), "false");
+confere("relatorio inteiro sem expressao: USING fixado e diferente", vaza6b(avaliar7(troca7(P08A_6B, pol6b("erp_interno", "usuario_vinculo", "p_08a", { using: "true" })), 7, invUsing), "true"), "false");
+
 
 console.log(erros === 0 ? "Casos do portao: todos conferem" : `Casos do portao: ${erros} divergencia(s)`);
 process.exitCode = erros === 0 ? 0 : 1;

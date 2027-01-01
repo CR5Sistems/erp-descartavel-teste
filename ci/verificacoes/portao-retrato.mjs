@@ -1,4 +1,4 @@
-// BC-4 (PR 3; inventario no PR 5B; G.7 (b) no PR protegido 1): portao do banco local. Compara o retrato do
+// BC-4 (PR 3; inventario no PR 5B; G.7 (b) no PR protegido 1; tabela e politica no PR 6B): portao do banco local. Compara o retrato do
 // banco do PR com o retrato de referencia da CLI, com o calendario de vigencia, com o inventario
 // esperado da D-2 (INV.X1) e com a lista do historico da CLI (I7), todos do commit base da main.
 // Sem rede e sem banco: le so texto. O relatorio traz regra, linha da matriz e nome do
@@ -13,8 +13,8 @@ const TITULO = /^PR ([1-9][0-9]?)([A-Z]?): \S/;
 const ID = /^(?:G|CFG|L[0-9])\.[0-9]+(?:\.[a-z])?$/;
 const TIPOS = /^(?:config|versao|papel|membro|esquema|padrao|objeto|politica|funcao|extensao|banco)\|[ -~]*$/;
 // I5: texto de USING e de WITH CHECK em hexadecimal minusculo, vazio quando nao ha expressao. A
-// consulta do retrato e a referencia mudam no PR com letra antes do PR 7; ate la, linha politica
-// em outro formato falha fechada.
+// consulta do retrato traz os dois campos desde o PR 6B; linha politica em outro formato falha
+// fechada.
 const POLITICA = /^politica\|[a-z_][a-z0-9_]*\|[a-z_][a-z0-9_]*\|[^|]+\|(?:PERMISSIVE|RESTRICTIVE)\|(?:ALL|SELECT|INSERT|UPDATE|DELETE)\|[^|]*\|using=(?:[0-9a-f]{2})*\|check=(?:[0-9a-f]{2})*$/;
 const NOMES = ["config-cli.txt", "retrato-antes.txt", "retrato-depois.txt"];
 const LIMITE = 256 * 1024;
@@ -34,8 +34,8 @@ const CHAVES = {
   banco: [["nome"], ["dono", "concessoes"]],
 };
 // Tipos que esta versao compara. Os outros tem o formato validado; em registro vigente, falham
-// fechado ate o PR com letra que trouxer a comparacao deles.
-const COMPARADOS = new Set(["papel", "esquema", "padrao"]);
+// fechado ate o PR com letra que trouxer a comparacao deles. O PR 6B trouxe tabela e politica.
+const COMPARADOS = new Set(["papel", "esquema", "padrao", "tabela", "politica"]);
 const OBJETOS_PADRAO = new Set(["r", "S", "f", "T", "n", "L"]);
 const COMANDOS = new Set(["ALL", "SELECT", "INSERT", "UPDATE", "DELETE"]);
 // Padrao de fabrica do Postgres sem linha global: EXECUTE em funcao e USAGE em tipo para PUBLIC.
@@ -292,13 +292,16 @@ function camposDe(partes) {
 }
 
 function indice(depois, novos) {
-  const ix = { papeis: new Map(), membros: [], esquemas: new Map(), padroes: new Map(), novos: new Set(novos) };
+  const ix = { papeis: new Map(), membros: [], esquemas: new Map(), padroes: new Map(), objetos: new Map(), politicas: new Map(), novos: new Set(novos) };
+  const junta = (mapa, chave, linha) => mapa.set(chave, [...(mapa.get(chave) ?? []), linha]);
   for (const l of depois) {
     const p = l.split("|");
     if (p[0] === "papel") ix.papeis.set(p[1], l);
     if (p[0] === "membro") ix.membros.push({ grupo: p[1], membro: p[2], f: camposDe(p.slice(3)) ?? {}, linha: l });
     if (p[0] === "esquema") ix.esquemas.set(p[1], l);
     if (p[0] === "padrao") ix.padroes.set(`${p[1]}|${p[2]}|${p[3]}`, l);
+    if (p[0] === "objeto") junta(ix.objetos, `${p[1]}|${p[2]}`, l);
+    if (p[0] === "politica") junta(ix.politicas, `${p[1]}|${p[2]}|${p[3]}`, l);
   }
   return ix;
 }
@@ -484,6 +487,70 @@ function compararPadrao(e, ix, achados, explicados) {
   compararConcessoes(objeto, e, acl, achados, "G.7/G.11 sobra");
 }
 
+const hexDe = (texto) => Buffer.from(texto, "utf8").toString("hex");
+
+// O relatorio traz regra e nome do objeto, nunca o texto das expressoes de uma politica.
+function descrever(linha) {
+  return linha.startsWith("politica|") ? linha.split("|").slice(0, 7).join("|") : linha;
+}
+
+// PR 6B, L1.16 e I4: tabela vigente. Tipo r, dono, RLS e forcado quando fixados; concessoes em lista
+// fechada, sem a entrada do dono (titularidade, nao concessao a outro papel).
+function compararTabela(e, ix, achados, explicados) {
+  const { esquema, nome } = e.identidade;
+  const objeto = `tabela ${esquema}.${nome}`;
+  const regra = e.ids.join(",");
+  const linhas = ix.objetos.get(`${esquema}|${nome}`) ?? [];
+  if (linhas.length === 0) return achados.push({ regra, motivo: `falta ${objeto}` });
+  if (linhas.length > 1) return achados.push({ regra, motivo: `${objeto} com mais de uma linha no retrato` });
+  explicados.add(linhas[0]);
+  const f = camposDe(linhas[0].split("|").slice(3));
+  if (!f || ["tipo", "dono", "rls", "forcado", "acl"].some((k) => f[k] === undefined)) return achados.push({ regra, motivo: `linha da ${objeto} fora do formato` });
+  if (f.tipo !== "r") return achados.push({ regra, motivo: `${objeto} com tipo ${f.tipo}, esperado r` });
+  for (const a of ["dono", "rls", "forcado"]) {
+    const x = e.atributos[a];
+    if (x && f[a] !== String(x.v)) achados.push({ regra: x.id, motivo: `divergencia em ${objeto}: ${a}=${f[a]}, esperado ${x.v}` });
+  }
+  let acl;
+  try {
+    acl = lerAcl(f.acl);
+  } catch (erro) {
+    return achados.push({ regra, motivo: `${objeto}: ${erro.message}` });
+  }
+  compararConcessoes(objeto, e, acl.filter((c) => c.papel !== f.dono), achados, "G.11 sobra");
+}
+
+// PR 6B, I5, L1.3 e L1.6: politica vigente. Modo, comando e papeis quando fixados; USING e WITH CHECK
+// pelo hexadecimal do texto do catalogo, quando fixados. Texto nao fixado (S.7 aberta) vira informe.
+function compararPolitica(e, ix, achados, explicados, informes) {
+  const { esquema, tabela, nome } = e.identidade;
+  const objeto = `politica ${esquema}.${tabela}.${nome}`;
+  const regra = e.ids.join(",");
+  const linhas = ix.politicas.get(`${esquema}|${tabela}|${nome}`) ?? [];
+  if (linhas.length === 0) return achados.push({ regra, motivo: `falta ${objeto}` });
+  if (linhas.length > 1) return achados.push({ regra, motivo: `${objeto} com mais de uma linha no retrato` });
+  explicados.add(linhas[0]);
+  const [, , , , modo, comando, papeis, usando, verificando] = linhas[0].split("|");
+  const obs = { modo, comando, using: usando.slice("using=".length), with_check: verificando.slice("check=".length) };
+  for (const a of ["modo", "comando"]) {
+    const x = e.atributos[a];
+    if (x && obs[a] !== x.v) achados.push({ regra: x.id, motivo: `divergencia em ${objeto}: ${a}=${obs[a]}, esperado ${x.v}` });
+  }
+  const p = e.atributos.papeis;
+  if (p) {
+    const esperados = p.v.map((r) => (r === "PUBLIC" ? "public" : r)).sort().join(",");
+    const observados = (papeis === "" ? [] : papeis.split(",")).sort().join(",");
+    if (esperados !== observados) achados.push({ regra: p.id, motivo: `divergencia em ${objeto}: papeis=${observados || "nenhum"}, esperado ${esperados || "nenhum"}` });
+  }
+  const livres = [];
+  for (const [a, rotulo] of [["using", "USING"], ["with_check", "WITH CHECK"]]) {
+    const x = e.atributos[a];
+    if (!x) livres.push(rotulo);
+    else if (hexDe(x.v) !== obs[a]) achados.push({ regra: x.id, motivo: `divergencia em ${objeto}: texto de ${rotulo} diferente do esperado` });
+  }
+  if (livres.length > 0) informes.push(`G.8: texto de ${livres.join(" e ")} de ${objeto} nao fixado no inventario (S.7 aberta); comparados so existencia, modo, comando e papeis`);
+}
+
 // G.7 (b): linha do supabase_admin no retrato de referencia, se ele for superusuario nela; senao null.
 function linhaExcecao(referencia) {
   for (const l of referencia) {
@@ -578,11 +645,13 @@ export function compararInventario({ numero, registros, vigencia, antes, depois,
     if (e.tipo === "papel") compararPapel(e, ix, achados, explicados);
     if (e.tipo === "esquema") compararEsquema(e, ix, achados, explicados);
     if (e.tipo === "padrao") compararPadrao(e, ix, achados, explicados);
+    if (e.tipo === "tabela") compararTabela(e, ix, achados, explicados);
+    if (e.tipo === "politica") compararPolitica(e, ix, achados, explicados, informes);
   }
   compararCriadores(esperado, ix, achados, informes, linhaExcecao(referencia));
   for (const [k, quais] of ausentes) {
     const p = k.split("|");
-    const existe = p[0] === "papel" ? ix.papeis.has(p[1]) : p[0] === "esquema" ? ix.esquemas.has(p[1]) : ix.padroes.has(p.slice(1).join("|"));
+    const existe = p[0] === "papel" ? ix.papeis.has(p[1]) : p[0] === "esquema" ? ix.esquemas.has(p[1]) : p[0] === "tabela" ? ix.objetos.has(`${p[1]}|${p[2]}`) : p[0] === "politica" ? ix.politicas.has(`${p[1]}|${p[2]}|${p[3]}`) : ix.padroes.has(p.slice(1).join("|"));
     if (existe) achados.push({ regra: quais.join(","), motivo: `${k} presente, esperado ausente` });
   }
   for (const l of novos) {
@@ -595,8 +664,17 @@ export function compararInventario({ numero, registros, vigencia, antes, depois,
       informes.push(`I7: historico da CLI, fora do inventario da D-2; dono e ACL nao comparados aqui (conferencia da Dalva no PR 6): ${l}`);
     }
   }
+  // L1.15 e P-10: nenhuma politica para anon, para PUBLIC nem sem papel, em tabela nenhuma.
+  if (comRegistro.includes("L1.15")) {
+    for (const l of novos) {
+      if (!l.startsWith("politica|")) continue;
+      const p = l.split("|");
+      const papeis = p[6] === "" ? [] : p[6].split(",");
+      if (papeis.length === 0 || papeis.some((r) => r === "anon" || r === "public")) achados.push({ regra: "L1.15", motivo: `P-10: politica ${p[1]}.${p[2]}.${p[3]} para anon, para PUBLIC ou sem papel` });
+    }
+  }
   for (const l of novos) {
-    if (!explicados.has(l)) achados.push({ regra: "G.11 sobra", motivo: `objeto ou concessao sem item esperado vigente no PR ${numero}: ${l}` });
+    if (!explicados.has(l)) achados.push({ regra: "G.11 sobra", motivo: `objeto ou concessao sem item esperado vigente no PR ${numero}: ${descrever(l)}` });
   }
   informes.push(`inventario: ${registros.size} registros validados; ${comRegistro.length} vigentes comparados; ${registros.size - comRegistro.length} ainda nao vigentes, so validados`);
   return { achados, informes };
@@ -608,13 +686,13 @@ export function avaliar({ numero, vigencia, referencia, config, antes, depois, i
   const achados = [];
   const informes = [];
   const plataforma = new Set([...config, ...antes]);
-  for (const l of diferenca(plataforma, referencia)) achados.push({ regra: "G.4/G.7/G.11 plataforma", motivo: `sobra em relacao ao retrato de referencia: ${l}` });
-  for (const l of diferenca(referencia, plataforma)) achados.push({ regra: "G.4/G.7/G.11 plataforma", motivo: `falta em relacao ao retrato de referencia: ${l}` });
-  for (const l of diferenca(antes, depois)) achados.push({ regra: "G.11 base", motivo: `migracao do PR alterou ou removeu item da base: ${l}` });
+  for (const l of diferenca(plataforma, referencia)) achados.push({ regra: "G.4/G.7/G.11 plataforma", motivo: `sobra em relacao ao retrato de referencia: ${descrever(l)}` });
+  for (const l of diferenca(referencia, plataforma)) achados.push({ regra: "G.4/G.7/G.11 plataforma", motivo: `falta em relacao ao retrato de referencia: ${descrever(l)}` });
+  for (const l of diferenca(antes, depois)) achados.push({ regra: "G.11 base", motivo: `migracao do PR alterou ou removeu item da base: ${descrever(l)}` });
   const novos = diferenca(depois, antes);
   const vigentes = [...vigencia].filter(([id, pr]) => !id.startsWith("G.") && pr <= numero).map(([id]) => id).sort();
   if (vigentes.length === 0) {
-    for (const l of novos) achados.push({ regra: "G.11 sobra", motivo: `objeto ou concessao sem linha vigente no PR ${numero}: ${l}` });
+    for (const l of novos) achados.push({ regra: "G.11 sobra", motivo: `objeto ou concessao sem linha vigente no PR ${numero}: ${descrever(l)}` });
     informes.push(`inventario: ${inventario.size} registros validados; nenhum vigente no PR ${numero}`);
   } else {
     const r = compararInventario({ numero, registros: inventario, vigencia, antes, depois, historico, referencia });
