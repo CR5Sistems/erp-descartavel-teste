@@ -141,6 +141,8 @@ jobs:
             union all
             select 'politica|' || schemaname || '|' || tablename || '|' || policyname || '|' || permissive || '|' || cmd
               || '|' || array_to_string(roles, ',')
+              || '|using=' || encode(convert_to(coalesce(qual, ''), 'UTF8'), 'hex')
+              || '|check=' || encode(convert_to(coalesce(with_check, ''), 'UTF8'), 'hex')
               from pg_policies
             union all
             select 'funcao|' || n.nspname || '|' || p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ')'
@@ -337,6 +339,43 @@ jobs:
         if: ${{ !cancelled() && steps.tipos_base.outcome == 'success' && steps.tipos_base.outputs.modo == 'ativo' }}
         shell: bash
         run: node confiavel/ci/verificacoes/casos/portao-tipos-casos.mjs
+      - name: Conferir conjunto confiavel do controle de politicas (6B) na base
+        id: politicas_base
+        if: ${{ !cancelled() && steps.confiavel.outcome == 'success' }}
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          verificador=confiavel/ci/verificacoes/portao-politicas.mjs
+          casos=confiavel/ci/verificacoes/casos/portao-politicas-casos.mjs
+          # Excecao de entrada do 6B: somente o commit exato, sem nenhum dos dois caminhos.
+          if [ "$BASE_SHA" = '1d9f1fc91c1bdd490f5ee9a792de72bf68084e58' ] &&
+             [ ! -e "$verificador" ] && [ ! -L "$verificador" ] &&
+             [ ! -e "$casos" ] && [ ! -L "$casos" ]; then
+            echo 'I5: excecao de entrada na base 1d9f1fc9; retrato com using e check capturado, controle novo nao avaliado neste CI.'
+            printf '%s\n' 'modo=entrada' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          for f in "$verificador" "$casos"; do
+            if [ ! -f "$f" ] || [ -L "$f" ]; then
+              echo "I5: conjunto incompleto ou invalido na base: $f."
+              exit 1
+            fi
+          done
+          printf '%s\n' 'modo=ativo' >> "$GITHUB_OUTPUT"
+      - name: Controle I5 das politicas com verificador da main
+        if: ${{ !cancelled() && steps.politicas_base.outcome == 'success' && steps.politicas_base.outputs.modo == 'ativo' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Falha fechada: sem a linha de resultado, o verificador nao avaliou nada, mesmo com saida 0.
+          node confiavel/ci/verificacoes/portao-politicas.mjs "$RUNNER_TEMP/artefato/retrato-depois.txt" | tee "$RUNNER_TEMP/saida-i5.txt"
+          grep -q '^I5: passou' "$RUNNER_TEMP/saida-i5.txt"
+      - name: Casos sinteticos I5 com o verificador da main
+        if: ${{ !cancelled() && steps.politicas_base.outcome == 'success' && steps.politicas_base.outputs.modo == 'ativo' }}
+        shell: bash
+        run: node confiavel/ci/verificacoes/casos/portao-politicas-casos.mjs
       - name: Casos sinteticos com o verificador da main
         if: ${{ !cancelled() && steps.confiavel.outcome == 'success' }}
         shell: bash
